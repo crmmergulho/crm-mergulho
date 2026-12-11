@@ -60,17 +60,25 @@ import { z } from "zod";
  *
  * Os ids são kebab-case porque são o que a pessoa vê no `data-modulo` do DOM e
  * no metadata gravado — nome estável, nunca rótulo traduzido.
+ *
+ * MERGULHO (11/12/2026, pedido da Suelen): Follow-up sobe para logo abaixo das
+ * Tags do contato, e logo abaixo dele vêm dois blocos que antes moravam dentro
+ * de "Negócios recentes": Observações (o campo `observacoes` do funil) e Etapa
+ * do funil, ambos do negócio ATIVO. Depois deles, a Carteira e o resto, na
+ * ordem de antes.
  */
 export const MODULOS_DA_LATERAL = [
   "contato",
   "tags-do-contato",
+  "followup",
+  "observacoes",
+  "etapa-do-funil",
   "carteira",
   "anuncio",
   "perfil-enriquecido",
   "tags-da-conversa",
   "demandas",
   "tarefas",
-  "followup",
   "memoria",
   "roteiros",
   "leads",
@@ -94,6 +102,8 @@ export const CHAVE_DOS_MODULOS = "modulos_da_lateral";
 export const ROTULO_DO_MODULO: Record<IdModuloDaLateral, string> = {
   contato: "Contato",
   "tags-do-contato": "Tags do contato",
+  observacoes: "Observações",
+  "etapa-do-funil": "Etapa do funil",
   carteira: "Carteira",
   anuncio: "Anúncio de origem",
   "perfil-enriquecido": "Sobre a empresa",

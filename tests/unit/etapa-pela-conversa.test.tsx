@@ -135,7 +135,11 @@ vi.mock("@/hooks/inbox/useConversationTags", () => ({
 }));
 vi.mock("@/hooks/contacts/useContactTagVocabulary", () => ({ useContactTagVocabulary: () => ({ data: [] }) }));
 vi.mock("@/hooks/contacts/useUpdateContact", () => ({ useUpdateContact: () => ({ mutate: vi.fn(), isPending: false }) }));
-vi.mock("@/hooks/auth/AuthProvider", () => ({ useAuth: () => ({ user: { support: null } }) }));
+vi.mock("@/hooks/auth/AuthProvider", () => ({
+  useAuth: () => ({ user: { support: null } }),
+  // O editor de campos do funil (o módulo Observações) lê o país e a moeda da organização.
+  useActiveOrg: () => null,
+}));
 vi.mock("@/components/contacts/RoteirosDoContato", () => ({ RoteirosDoContato: () => null }));
 
 const conversation = {
@@ -277,5 +281,53 @@ describe("painel da conversa — Etapa do funil", () => {
     // Guarda de vacuidade: o bloco do negócio desenhou — o seletor é que não.
     await waitFor(() => expect(screen.getByTestId("inbox-campos-lead").textContent).toContain("Pedidos"));
     expect(screen.queryByTestId("inbox-etapa-do-negocio")).toBeNull();
+  });
+});
+
+/**
+ * MERGULHO (11/12/2026, pedido da Suelen): a lateral do Inbox traz, logo abaixo
+ * das Tags do contato, Follow-up, Observações e Etapa do funil, nesta ordem, e
+ * só depois a Carteira. Observações e Etapa do funil são do negócio ATIVO e
+ * saíram de dentro de "Negócios recentes": aparecer nos dois lugares seria dois
+ * editores do mesmo campo na mesma tela.
+ */
+describe("painel da conversa — ordem da Mergulho", () => {
+  const CAMPOS = [
+    { key: "observacoes", label: "Observações", type: "textarea" },
+    { key: "unidade", label: "Unidade", type: "text" },
+  ];
+
+  it("Observações e Etapa do funil vêm logo depois do Follow-up, fora de Negócios recentes", async () => {
+    get.mockResolvedValue(
+      resumo({ stage_id: "s-dados", etapas_do_funil: ETAPAS, field_defs: CAMPOS, custom_fields: { observacoes: "Prefere à noite" } }),
+    );
+    renderPainel();
+
+    const etapa = await screen.findByTestId("inbox-etapa-do-negocio");
+    const obs = await screen.findByTestId("inbox-observacoes-do-negocio");
+    const negocios = screen.getByTestId("inbox-campos-lead");
+
+    // Cada um no seu módulo, e não dentro de "Negócios recentes".
+    expect(etapa.closest("[data-modulo]")?.getAttribute("data-modulo")).toBe("etapa-do-funil");
+    expect(obs.closest("[data-modulo]")?.getAttribute("data-modulo")).toBe("observacoes");
+    expect(negocios.contains(etapa)).toBe(false);
+    expect(negocios.contains(obs)).toBe(false);
+
+    // O valor gravado aparece no módulo; o outro campo do funil segue em Negócios recentes.
+    expect((obs.querySelector("textarea") as HTMLTextAreaElement | null)?.value).toBe("Prefere à noite");
+    expect(negocios.textContent).toContain("Unidade");
+    expect(negocios.textContent).not.toContain("Observações");
+
+    // A ordem na tela: Follow-up, Observações, Etapa do funil, Carteira.
+    const ordem = Array.from(document.querySelectorAll("[data-modulo]")).map((el) => el.getAttribute("data-modulo"));
+    expect(ordem.slice(0, 6)).toEqual(["contato", "tags-do-contato", "followup", "observacoes", "etapa-do-funil", "carteira"]);
+  });
+
+  it("funil sem o campo Observações não desenha o módulo vazio", async () => {
+    get.mockResolvedValue(resumo({ stage_id: "s-dados", etapas_do_funil: ETAPAS, field_defs: [CAMPOS[1]!] }));
+    renderPainel();
+
+    await screen.findByTestId("inbox-etapa-do-negocio");
+    expect(screen.queryByTestId("inbox-observacoes-do-negocio")).toBeNull();
   });
 });

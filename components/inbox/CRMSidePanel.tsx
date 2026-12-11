@@ -512,7 +512,8 @@ function InboxLeadEditor({
           <EtiquetasDoNegocio tags={ativo.tags} />
         </div>
       )}
-      <EtapaDoNegocio key={`etapa-${ativo.id}`} lead={ativo} onMovido={onSalvo} />
+      {/* MERGULHO (11/12/2026): a "Etapa do funil" do negócio ativo saiu daqui e
+          virou o módulo `etapa-do-funil`, logo abaixo do Follow-up. */}
       {/*
         ABRIR O NEGÓCIO NO QUADRO DO FUNIL (issue #3004).
 
@@ -543,7 +544,8 @@ function InboxLeadEditor({
         key={ativo.id}
         leadId={ativo.id}
         pipelineId={ativo.pipeline_id}
-        fieldDefs={ativo.field_defs ?? []}
+        // MERGULHO: Observações tem módulo próprio (`observacoes`) e não se repete aqui.
+        fieldDefs={(ativo.field_defs ?? []).filter((f) => f.key !== CHAVE_DAS_OBSERVACOES)}
         valores={ativo.custom_fields ?? {}}
         onSalvo={onSalvo}
       />
@@ -677,6 +679,17 @@ function LevarParaOutroFunil({
       />
     </>
   );
+}
+
+/**
+ * MERGULHO (11/12/2026): a chave do campo "Observações" nos funis das cinco
+ * empresas (`pipelines.settings.fields`). O campo ganhou módulo próprio na
+ * lateral, logo abaixo do Follow-up; funil sem este campo não desenha o módulo.
+ */
+const CHAVE_DAS_OBSERVACOES = "observacoes";
+
+function campoDeObservacoes(lead: LeadRow): CustomFieldDef | null {
+  return (lead.field_defs ?? []).find((f) => f.key === CHAVE_DAS_OBSERVACOES) ?? null;
 }
 
 function CamposDoFunil({
@@ -1309,6 +1322,41 @@ export function CRMSidePanel({
         <Separator />
       </>
     ) : null,
+
+    /* MERGULHO (11/12/2026, pedido da Suelen): Observações e Etapa do funil do
+       negócio ATIVO — o MESMO `negocioAtivo` que "Negócios recentes" marca —
+       saem de dentro daquele bloco e ficam logo abaixo do Follow-up. Os
+       componentes e as rotas de gravação são os de antes (`CamposDoFunil` só
+       com o campo `observacoes`, e `EtapaDoNegocio`). Sem negócio, ou num funil
+       sem o campo, o módulo não desenha nada. */
+    observacoes:
+      negocioAtivo && campoDeObservacoes(negocioAtivo) ? (
+        <>
+          <section data-testid="inbox-observacoes-do-negocio">
+            <fieldset disabled={readonly}>
+              <CamposDoFunil
+                key={`observacoes-${negocioAtivo.id}`}
+                leadId={negocioAtivo.id}
+                pipelineId={negocioAtivo.pipeline_id}
+                fieldDefs={[campoDeObservacoes(negocioAtivo)!]}
+                valores={negocioAtivo.custom_fields ?? {}}
+                onSalvo={recarregar}
+              />
+            </fieldset>
+          </section>
+          <Separator />
+        </>
+      ) : null,
+
+    "etapa-do-funil":
+      negocioAtivo?.stage_id && (negocioAtivo.etapas_do_funil?.length ?? 0) > 0 ? (
+        <>
+          <fieldset disabled={readonly}>
+            <EtapaDoNegocio key={`etapa-${negocioAtivo.id}`} lead={negocioAtivo} onMovido={recarregar} />
+          </fieldset>
+          <Separator />
+        </>
+      ) : null,
 
     memoria: (
       <>

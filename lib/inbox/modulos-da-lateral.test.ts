@@ -31,6 +31,9 @@ import {
 /**
  * A LATERAL DE HOJE, escrita À MÃO de propósito.
  *
+ * MERGULHO (11/12/2026): Follow-up, Observações e Etapa do funil logo abaixo
+ * das Tags do contato, a pedido da Suelen (ver `MODULOS_DA_LATERAL`).
+ *
  * Se este array mudar, a tela de quem nunca configurou nada muda — e é
  * exatamente isso que o teste existe para impedir que aconteça por acidente.
  * Comparar com `MODULOS_DA_LATERAL` (a própria fonte) provaria só que a
@@ -39,13 +42,15 @@ import {
 const LATERAL_DE_HOJE = [
   "contato",
   "tags-do-contato",
+  "followup",
+  "observacoes",
+  "etapa-do-funil",
   "carteira",
   "anuncio",
   "perfil-enriquecido",
   "tags-da-conversa",
   "demandas",
   "tarefas",
-  "followup",
   "memoria",
   "roteiros",
   "leads",
@@ -192,7 +197,7 @@ describe("#3008 — mover módulo é conta de índice, e ela não pode errar", (
     const desceu = moverModulo(base, 0, 3);
     const subiu = moverModulo(desceu, 3, 0);
 
-    expect(ids(desceu).slice(0, 4)).toEqual(["tags-do-contato", "carteira", "anuncio", "contato"]);
+    expect(ids(desceu).slice(0, 4)).toEqual(["tags-do-contato", "followup", "observacoes", "contato"]);
     expect(new Set(ids(desceu)).size).toBe(base.length);
     expect(ids(subiu)).toEqual(ids(base));
   });
