@@ -317,8 +317,14 @@ export function InboxLayout({
   const tabPedida = parseFilterParam(searchParams.get("filter"));
   // Mergulho: a Atendente não tem as abas Fechadas e Arquivadas; um endereço
   // antigo (`?filter=closed`) abre a Fila em vez de uma aba que não aparece.
+  // A Todas vale onde a empresa a devolveu (`lib/inbox/abas-da-mergulho.ts`).
+  const abaTodasParaAtendente = activeOrg?.aba_todas_para_atendente === true;
   const tab: InboxTab =
-    activeOrg?.role === "agent" && ABAS_ESCONDIDAS_DA_ATENDENTE.includes(tabPedida) ? "unassigned" : tabPedida;
+    activeOrg?.role === "agent" &&
+    ABAS_ESCONDIDAS_DA_ATENDENTE.includes(tabPedida) &&
+    !(tabPedida === "all" && abaTodasParaAtendente)
+      ? "unassigned"
+      : tabPedida;
   const idNaUrl = searchParams.get("id");
   /**
    * `?tag=` é o destino do link de cada linha do relatório Por etiqueta

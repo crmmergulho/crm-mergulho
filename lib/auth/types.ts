@@ -268,6 +268,13 @@ export interface ActiveOrg {
    */
   visibility_mode?: VisibilityMode;
   /**
+   * Mergulho (14/12/2026): esta empresa devolveu a aba Todas à Atendente
+   * (`lib/inbox/abas-da-mergulho.ts`). Opcional pelo mesmo motivo de
+   * `visibility_mode`: só o layout de `/app` preenche, e ausente é desligado.
+   * Não é autorização: só decide se a aba aparece.
+   */
+  aba_todas_para_atendente?: boolean;
+  /**
    * A regra "cliente pela agenda" está ligada nesta organização
    * (`organizations.settings.crm.cliente_pela_agenda`, migration 0262)?
    *

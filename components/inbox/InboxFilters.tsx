@@ -83,12 +83,21 @@ export function abaLigadaNaInstalacao(tab: InboxTab): boolean {
   return tab !== "ai" || ABA_AUTOMATICO_VISIVEL;
 }
 
-export function visibleInboxTabs(role: Role, mode: VisibilityMode | undefined): InboxTab[] {
+export function visibleInboxTabs(
+  role: Role,
+  mode: VisibilityMode | undefined,
+  /** Mergulho: a empresa devolveu a aba Todas à Atendente (`abaTodasParaAtendenteLigada`). */
+  abaTodasParaAtendente = false,
+): InboxTab[] {
   // `own_and_sector` (#4022): a conversa do colega do setor não está na Fila nem
   // em Minhas — sem a aba Todas ela não aparece em lugar nenhum da tela.
   const hideAll = role === "agent" && mode !== "all" && mode !== "own_and_sector";
-  // Mergulho: a Atendente não vê Fechadas nem Arquivadas (`lib/inbox/abas-da-mergulho.ts`).
-  const escondidaDoPapel = (tab: InboxTab) => role === "agent" && ABAS_ESCONDIDAS_DA_ATENDENTE.includes(tab);
+  // Mergulho: a Atendente não vê Todas, Fechadas nem Arquivadas; a Todas volta
+  // na empresa que a ligou (`lib/inbox/abas-da-mergulho.ts`).
+  const escondidaDoPapel = (tab: InboxTab) =>
+    role === "agent" &&
+    ABAS_ESCONDIDAS_DA_ATENDENTE.includes(tab) &&
+    !(tab === "all" && abaTodasParaAtendente);
   return INBOX_TABS.filter(
     (t) => !(t.value === "all" && hideAll) && abaLigadaNaInstalacao(t.value) && !escondidaDoPapel(t.value),
   ).map((t) => t.value);
@@ -329,7 +338,7 @@ export function InboxFilters({ value, onChange, filas: filasDaOrganizacao }: Pro
   const mostrarSeletorDeAtendente = podeFiltrarPorAtendente && value.tab !== "mine";
 
   const tabs = activeOrg
-    ? visibleInboxTabs(activeOrg.role, activeOrg.visibility_mode)
+    ? visibleInboxTabs(activeOrg.role, activeOrg.visibility_mode, activeOrg.aba_todas_para_atendente === true)
     : INBOX_TABS.map((t) => t.value).filter(abaLigadaNaInstalacao);
   const moveTab = (direction: -1 | 1) => {
     const next = tabs[tabs.indexOf(value.tab) + direction];

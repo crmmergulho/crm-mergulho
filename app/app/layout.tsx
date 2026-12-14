@@ -10,6 +10,7 @@ import {
 } from "@/lib/auth/server";
 import { DEFAULT_VISIBILITY_MODE, roleAtLeast, type VisibilityMode } from "@/lib/auth/types";
 import { clientePelaAgendaLigado, clientePelaVendaLigado } from "@/lib/schemas/settings";
+import { abaTodasParaAtendenteLigada } from "@/lib/inbox/abas-da-mergulho";
 import { AuthProvider } from "@/hooks/auth/AuthProvider";
 import { ProvedorDeCoresDasEtiquetas } from "@/components/tags/CoresDasEtiquetas";
 import { AppShell } from "./_components/AppShell";
@@ -182,6 +183,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     activeOrg = {
       ...activeOrg,
       visibility_mode: mode ?? DEFAULT_VISIBILITY_MODE,
+      // Mergulho: a empresa devolveu a aba Todas à Atendente? Mesma linha de
+      // `settings`, nenhuma consulta a mais (`lib/inbox/abas-da-mergulho.ts`).
+      aba_todas_para_atendente: abaTodasParaAtendenteLigada(orgRow?.settings),
       // Mesma linha de `settings` já lida acima — nenhuma consulta a mais.
       cliente_pela_agenda: clientePelaAgendaLigado(orgRow?.settings),
       // #3644 — a regra da venda também decide se o funil de clientes está em
