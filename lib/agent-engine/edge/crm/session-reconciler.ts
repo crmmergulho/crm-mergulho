@@ -11,8 +11,10 @@
  *   2. RETOMA: sessão STOPPED que ainda é nossa (não arquivada) volta a subir.
  *      Restart de container, OOM e sono do Docker deixam a credencial no disco
  *      e a sessão parada — o envio exige WORKING, então inbound e auto-resposta
- *      morrem até alguém clicar Reconectar. FAILED não entra: pode ser banimento,
- *      e religar sozinho piora; SCAN_QR_CODE também não — tem gente no celular.
+ *      morrem até alguém clicar Reconectar. FAILED não entra aqui: pode ser
+ *      banimento, e quem o religa é o vigia de saúde, com teto por queda
+ *      (`lib/channels/religar-sozinho.ts`); SCAN_QR_CODE também não — tem gente
+ *      no celular.
  *   3. REDRIVE: mensagens `sent_via in ('ai','automation','system')` presas em `queued` cuja sessão está
  *      WORKING são reenviadas pelo WAHA (com espaçamento anti-rajada) e marcadas
  *      `sent`. Só linhas ainda `queued` entram, então nada é reenviado duas vezes
@@ -54,7 +56,7 @@ interface WahaSession {
 
 /**
  * Só STOPPED: a credencial no disco ainda vale e o start a reaproveita.
- * FAILED pode ser banimento — religar sozinho é o que o vigia de saúde recusa.
+ * FAILED pode ser banimento — fica com o vigia de saúde, que religa com teto.
  * SCAN_QR_CODE tem alguém no celular; STARTING já está subindo.
  */
 export function deveRetomarSessao(status: string): boolean {

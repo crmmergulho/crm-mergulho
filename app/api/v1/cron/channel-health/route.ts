@@ -15,24 +15,27 @@
  * Este cron fecha esse buraco pelo único jeito que existe: fazendo a pergunta.
  * Silêncio deixa de ser resposta.
  *
- * ─── O que ele NÃO faz ─────────────────────────────────────────────────────
+ * ─── O que ele religa, e o que NÃO ──────────────────────────────────────────
  *
- * Não reinicia sessão. Religar sozinho uma conexão que caiu por bloqueio da
- * plataforma é a receita para transformar uma suspensão temporária em definitiva
- * — e reconectar exige, com frequência, um humano com o celular na mão. O vigia
- * informa; a decisão é de quem lê.
+ * Religar sem limite uma conexão que caiu por bloqueio da plataforma é a receita
+ * para transformar uma suspensão temporária em definitiva — e reconectar exige,
+ * com frequência, um humano com o celular na mão. Essa razão continua de pé.
  *
- * ─── E o watchdog do worker, que RELIGA? ───────────────────────────────────
+ * Desde a 1.109.0-mergulho.20 há UMA exceção, cercada: a conexão por QR em
+ * `FAILED`, com número já pareado e sem motivo conhecido gravado, recebe o mesmo
+ * gesto do botão Reconectar (stop + start, nunca logout) no máximo 3 vezes por
+ * queda, com espera crescente. Foi uma queda de rede de madrugada que ficou seis
+ * horas fora até alguém clicar o botão. As regras, o teto e o porquê moram em
+ * `lib/channels/religar-sozinho.ts`. `SCAN_QR_CODE` continua de fora: ali só o
+ * celular resolve.
  *
- * `lib/agent-engine/edge/crm/session-reconciler.ts` religa — e as duas regras
- * não se contradizem porque falam de estados diferentes. Ele retoma APENAS
- * `STOPPED`, que é a sessão que o transporte não iniciou (contêiner reiniciado,
- * com a credencial intacta no volume), e NUNCA `FAILED` nem `SCAN_QR_CODE`, que
- * são justamente os estados de sessão derrubada pela plataforma ou deslogada. É
- * sobre esses dois que o parágrafo acima fala, e sobre eles nada religa sozinho.
+ * ─── E o watchdog do worker, que também RELIGA? ────────────────────────────
  *
- * Se alguém for afrouxar aquele filtro, é este parágrafo que precisa cair
- * primeiro — e a razão dele continua de pé.
+ * `lib/agent-engine/edge/crm/session-reconciler.ts` retoma `STOPPED` a cada
+ * minuto, sem teto, porque é a sessão que o transporte não iniciou (contêiner
+ * reiniciado, com a credencial intacta no volume). `FAILED` fica com este vigia,
+ * que tem a confirmação anti-pisco e o teto por queda; os dois não disputam a
+ * mesma sessão.
  *
  * Auth: Bearer INTERNAL_CRON_SECRET|INTERNAL_SECRET (fail-closed), como os demais.
  *
@@ -58,6 +61,7 @@ import {
   motivoParaGravar,
   sincronizarSaudeDaConexao,
 } from "@/lib/channels/health";
+import { cuidarDoReligamento } from "@/lib/channels/religar-sozinho";
 import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
 import { ehNomeDeSessaoE2E } from "@/lib/channels/sessoes-e2e";
 import { logger } from "@/lib/logger";
@@ -81,6 +85,8 @@ type LinhaDeSessao = ChannelSessionRef & {
   archived_at: string | null;
   /** Observações ruins SEGUIDAS — é onde o anti-pisco guarda a contagem. */
   consecutive_health_fails: number | null;
+  /** Canal desativado e a contagem do religamento automático moram aqui. */
+  metadata: unknown;
 };
 
 /** Falhou a leitura, o aviso sai em português — nunca deixa de sair. */
@@ -135,7 +141,7 @@ async function handle(req: NextRequest): Promise<Response> {
   const { data, error } = await admin
     .from("channel_sessions")
     .select(
-      `id, organization_id, status, status_reason, display_name, phone_number, archived_at, consecutive_health_fails, ${CHANNEL_SESSION_REF_COLUMNS}`,
+      `id, organization_id, status, status_reason, display_name, phone_number, archived_at, consecutive_health_fails, metadata, ${CHANNEL_SESSION_REF_COLUMNS}`,
     )
     .is("archived_at", null)
     .limit(LIMITE);
@@ -271,6 +277,25 @@ async function handle(req: NextRequest): Promise<Response> {
         defeitoDoNumero(saude.detail) ? await idiomaDaOrganizacao(admin, s.organization_id) : "pt-BR",
       );
       desfechos[desfecho] = (desfechos[desfecho] ?? 0) + 1;
+
+      // Depois do aviso, nunca antes: quem lê a Central vê a queda mesmo quando
+      // o religamento a resolve na rodada seguinte. Só com a pergunta respondida
+      // — "não deu para perguntar" não é FAILED.
+      const religamento = await cuidarDoReligamento(
+        admin,
+        {
+          id: s.id,
+          organization_id: s.organization_id,
+          provider: s.provider ?? null,
+          waha_session_name: sessionRef,
+          phone_number: s.phone_number,
+          status_reason: s.status_reason,
+          metadata: s.metadata,
+        },
+        saude.reachable ? (saude.status ?? null) : null,
+        { requestId },
+      );
+      if (religamento) desfechos[religamento] = (desfechos[religamento] ?? 0) + 1;
     } catch (err) {
       // Uma sessão problemática não derruba o lote — as outras ainda precisam
       // ser vigiadas, e é justamente numa rodada assim que alguma pode ter caído.
