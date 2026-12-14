@@ -39,6 +39,10 @@ vi.mock("@/hooks/channels/useChannelSessions", () => ({
   channelLabel: (c: { display_name?: string | null }) => c.display_name ?? "Número sem nome",
 }));
 const padroesDaEmpresa = vi.hoisted(() => ({ valor: null as null | Record<string, number | null> }));
+// O papel na empresa ativa decide se o ritmo é editável (Mergulho, 08/12/2026).
+// Administrador por padrão: os casos antigos medem a tela de quem pode editar.
+const papel = vi.hoisted(() => ({ valor: "admin" as string }));
+vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrg: () => ({ role: papel.valor }) }));
 
 vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
   useFunis: () => ({ data: [], isLoading: false }),
@@ -98,6 +102,7 @@ describe("nova campanha: a opção E-mail segue o módulo campanha_por_email", (
 describe("Mergulho 26/11 — a campanha nova abre com o ritmo padrão da empresa", () => {
   beforeEach(() => {
     padroesDaEmpresa.valor = null;
+    papel.valor = "admin";
   });
 
   it("com padrões gravados, os campos do ritmo já vêm preenchidos e a tela diz de onde veio", () => {
@@ -121,5 +126,47 @@ describe("Mergulho 26/11 — a campanha nova abre com o ritmo padrão da empresa
     render(<NovaCampanha />);
     expect(screen.getByLabelText("Máximo por dia")).toHaveValue(null);
     expect(screen.queryByTestId("ritmo-dos-padroes")).not.toBeInTheDocument();
+  });
+});
+
+describe("Mergulho 08/12 — o ritmo só o administrador muda", () => {
+  const CAMPOS = [
+    "Intervalo mínimo entre mensagens (segundos)",
+    "Máximo por dia",
+    "Máximo por hora",
+    "Enviar só a partir das (hora)",
+    "Parar de enviar às (hora)",
+  ];
+
+  beforeEach(() => {
+    padroesDaEmpresa.valor = {
+      intervalo_segundos: 1800,
+      teto_diario: 20,
+      teto_horario: 2,
+      janela_inicio_hora: 8,
+      janela_fim_hora: 18,
+    };
+  });
+
+  it("Atendente vê o ritmo padrão só para leitura, com a frase de quem muda", () => {
+    papel.valor = "agent";
+    render(<NovaCampanha />);
+    for (const rotulo of CAMPOS) expect(screen.getByLabelText(rotulo)).toBeDisabled();
+    expect(screen.getByLabelText("Intervalo mínimo entre mensagens (segundos)")).toHaveValue(1800);
+    expect(screen.getByTestId("ritmo-so-admin")).toBeInTheDocument();
+    expect(screen.queryByTestId("ritmo-dos-padroes")).not.toBeInTheDocument();
+  });
+
+  it("Gerente também: a regra é de Administrador", () => {
+    papel.valor = "manager";
+    render(<NovaCampanha />);
+    expect(screen.getByLabelText("Máximo por dia")).toBeDisabled();
+  });
+
+  it("Administrador edita, como antes", () => {
+    papel.valor = "admin";
+    render(<NovaCampanha />);
+    for (const rotulo of CAMPOS) expect(screen.getByLabelText(rotulo)).toBeEnabled();
+    expect(screen.queryByTestId("ritmo-so-admin")).not.toBeInTheDocument();
   });
 });

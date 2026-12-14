@@ -29,6 +29,8 @@ import {
   usePreviaDaAudiencia,
 } from "@/hooks/campanhas/useCampanhas";
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
+import { useActiveOrg } from "@/hooks/auth/AuthProvider";
+import { podeMudarORitmo } from "@/lib/campanhas/trava-do-ritmo";
 import { useT } from "@/hooks/i18n/useT";
 import {
   useAgentesPublicados,
@@ -56,6 +58,9 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
   const router = useRouter();
   const canais = useChannelSessions();
   const criar = useCriarCampanha();
+  // Mergulho (08/12/2026): abaixo de Administrador o ritmo é o padrão da
+  // empresa, só para leitura. Quem garante é o servidor; a tela só não promete.
+  const podeRitmo = podeMudarORitmo(useActiveOrg()?.role);
   const previa = usePreviaDaAudiencia();
 
   const [nome, setNome] = useState("");
@@ -681,6 +686,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             valor={velocidadeEfetiva}
             onChange={setVelocidade}
             ehOficial={ehOficial}
+            desabilitado={!podeRitmo}
             transmissao={transmissaoNoNumero ? { variaveis: variaveisDoBroadcast } : null}
           />
         )}
@@ -689,7 +695,12 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             "Em branco, vale o ritmo do número (Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.",
           )}
         </p>
-        {veioDosPadroes && (
+        {!podeRitmo && (
+          <p className="text-sm font-medium" data-testid="ritmo-so-admin">
+            {t("Só o administrador muda o ritmo. A campanha sai com o ritmo padrão da empresa (Campanhas › Configurações).")}
+          </p>
+        )}
+        {podeRitmo && veioDosPadroes && (
           <p className="text-sm text-muted-foreground" data-testid="ritmo-dos-padroes">
             {t("Já veio preenchido com o ritmo padrão da empresa (Campanhas › Configurações). Pode ajustar para esta campanha.")}
           </p>
@@ -701,6 +712,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               <Input
                 id="intervalo"
                 type="number"
+                disabled={!podeRitmo}
                 min={1}
                 value={intervalo}
                 onChange={(e) => setIntervalo(e.target.value)}
@@ -713,6 +725,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               <Input
                 id="teto"
                 type="number"
+                disabled={!podeRitmo}
                 min={1}
                 value={tetoDiario}
                 onChange={(e) => setTetoDiario(e.target.value)}
@@ -725,6 +738,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
               <Input
                 id="teto-hora"
                 type="number"
+                disabled={!podeRitmo}
                 min={1}
                 value={tetoHorario}
                 onChange={(e) => setTetoHorario(e.target.value)}
@@ -736,6 +750,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             <Input
               id="janela-inicio"
               type="number"
+              disabled={!podeRitmo}
               min={0}
               max={23}
               value={janelaInicio}
@@ -747,6 +762,7 @@ export function NovaCampanha({ emailLigado = false }: { emailLigado?: boolean })
             <Input
               id="janela-fim"
               type="number"
+              disabled={!podeRitmo}
               min={1}
               max={24}
               value={janelaFim}

@@ -13,6 +13,7 @@ import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { exigirPapelDeCampanhas } from "@/lib/campanhas/quem-usa-campanhas";
+import { ritmoRecusadoNaEdicao } from "@/lib/campanhas/trava-do-ritmo";
 import { carregarCampanha } from "@/lib/campanhas/acoes";
 import { ehEditavel, ehTerminal } from "@/lib/campanhas/maquina-de-estados";
 import { gravarPool, lerPoolExtra } from "@/lib/campanhas/pool-de-numeros";
@@ -97,6 +98,20 @@ export async function PATCH(
     return fail(carregada.codigo, t(carregada.mensagem), carregada.status, { requestId });
   }
   const campanha = carregada.campanha;
+
+  // Mergulho (08/12/2026): o ritmo de uma campanha só o Administrador muda —
+  // nem rascunho, nem campanha andando. Reenviar o mesmo valor não é mudança.
+  const ritmoTravado = ritmoRecusadoNaEdicao({
+    role: authz.org.role,
+    pedido: entrada,
+    atual: campanha,
+  });
+  if (ritmoTravado.length > 0) {
+    return fail("campanha_ritmo_so_admin", t("Só o administrador muda o ritmo da campanha."), 403, {
+      requestId,
+      details: { campos: ritmoTravado },
+    });
+  }
 
   // ═══ Duas classes de campo, duas permissões ═══
   //

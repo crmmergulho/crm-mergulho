@@ -17715,6 +17715,11 @@ export const DICIONARIO: Traducoes = {
   "Você pode usar:": { es: "Puedes usar:" },
   "Máximo por hora": { es: "Máximo por hora" },
   "Ritmo salvo.": { es: "Ritmo guardado." },
+  // Mergulho (08/12/2026): o ritmo da campanha só o Administrador muda.
+  "Só o administrador muda o ritmo.": { es: "Solo el administrador cambia el ritmo." },
+  "Só o administrador muda o ritmo da campanha.": { es: "Solo el administrador cambia el ritmo de la campaña." },
+  "Só o administrador muda o ritmo. A campanha sai com o ritmo padrão da empresa (Campanhas › Configurações).": { es: "Solo el administrador cambia el ritmo. La campaña sale con el ritmo estándar de la empresa (Campañas › Configuración)." },
+  "Não foi possível ler o ritmo padrão da empresa.": { es: "No fue posible leer el ritmo estándar de la empresa." },
   "Salvar ritmo": { es: "Guardar ritmo" },
   "Editar campanha": { es: "Editar campaña" },
   "Enquanto é rascunho, tudo muda. Depois de preparada, só o ritmo.": {

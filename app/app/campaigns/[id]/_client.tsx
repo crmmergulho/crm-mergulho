@@ -38,6 +38,8 @@ import { useAgentesPublicados, useFunis } from "@/hooks/campanhas/useDestinoDaCa
 import { channelLabel, useChannelSessions } from "@/hooks/channels/useChannelSessions";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { useT } from "@/hooks/i18n/useT";
+import { useActiveOrg } from "@/hooks/auth/AuthProvider";
+import { podeMudarORitmo } from "@/lib/campanhas/trava-do-ritmo";
 import { ArrowBendUpLeft } from "@/lib/ui/icons";
 import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
 import { TEXTO_DA_EXCLUSAO } from "@/lib/campanhas/tipos";
@@ -457,6 +459,9 @@ function NumerosDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
 function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
   const t = useT();
   const editar = useEditarCampanha(campanha.id);
+  // Mergulho (08/12/2026): abaixo de Administrador o ritmo é só para leitura;
+  // o servidor recusa a mudança de qualquer jeito. Balões seguem livres.
+  const podeRitmo = podeMudarORitmo(useActiveOrg()?.role);
   const [intervalo, setIntervalo] = useState(texto(campanha.intervalo_segundos));
   const [tetoDia, setTetoDia] = useState(texto(campanha.teto_diario));
   const [tetoHora, setTetoHora] = useState(texto(campanha.teto_horario));
@@ -496,13 +501,18 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
             "Em branco, vale o ritmo do número (Conexões › Proteção de envio). O que você puser aqui só pode deixar mais devagar.",
           )}
         </p>
+        {!podeRitmo && (
+          <p className="text-sm font-medium" data-testid="ritmo-so-admin">
+            {t("Só o administrador muda o ritmo.")}
+          </p>
+        )}
       </div>
       <VelocidadeDaCampanha
         valor={velocidadeEfetiva}
         onChange={setVelocidade}
         ehOficial={ehOficial}
         nome="r-velocidade"
-        desabilitado={listaEntregue}
+        desabilitado={listaEntregue || !podeRitmo}
         transmissao={transmissaoNoNumero ? { variaveis: variaveisDoBroadcast } : null}
       />
       {listaEntregue && (
@@ -514,6 +524,7 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         {velocidadeEfetiva === "gradual" && (
           <CampoDeRitmo
             id="r-intervalo"
+            desabilitado={!podeRitmo}
             rotulo={t("Intervalo mínimo entre mensagens (segundos)")}
             valor={intervalo}
             onChange={setIntervalo}
@@ -522,6 +533,7 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         {!emBroadcast && (
           <CampoDeRitmo
             id="r-dia"
+            desabilitado={!podeRitmo}
             rotulo={t("Máximo por dia")}
             valor={tetoDia}
             onChange={setTetoDia}
@@ -530,6 +542,7 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         {!emBroadcast && (
           <CampoDeRitmo
             id="r-hora"
+            desabilitado={!podeRitmo}
             rotulo={t("Máximo por hora")}
             valor={tetoHora}
             onChange={setTetoHora}
@@ -539,12 +552,14 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
         {velocidadeEfetiva === "gradual" && <div />}
         <CampoDeRitmo
           id="r-inicio"
+          desabilitado={!podeRitmo}
           rotulo={t("Enviar só a partir das (hora)")}
           valor={inicio}
           onChange={setInicio}
         />
         <CampoDeRitmo
           id="r-fim"
+          desabilitado={!podeRitmo}
           rotulo={t("Parar de enviar às (hora)")}
           valor={fim}
           onChange={setFim}
@@ -564,6 +579,21 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
           </div>
         </div>
       )}
+      {!podeRitmo && !ehOficial && (
+        <div className="flex items-center gap-3">
+          <Button
+            size="sm"
+            disabled={editar.isPending}
+            onClick={() => editar.mutate({ split_messages: emBaloes })}
+          >
+            {editar.isPending ? t("Salvando…") : t("Salvar")}
+          </Button>
+          {editar.isSuccess && !editar.isPending && (
+            <span className="text-sm text-success-fg">{t("Salvo.")}</span>
+          )}
+        </div>
+      )}
+      {podeRitmo && (
       <div className="flex items-center gap-3">
         <Button
           size="sm"
@@ -589,6 +619,7 @@ function RitmoDaCampanha({ campanha }: { campanha: CampanhaDetalhada }) {
           <span className="text-sm text-success-fg">{t("Ritmo salvo.")}</span>
         )}
       </div>
+      )}
     </Card>
   );
 }
@@ -598,11 +629,13 @@ function CampoDeRitmo({
   rotulo,
   valor,
   onChange,
+  desabilitado = false,
 }: {
   id: string;
   rotulo: string;
   valor: string;
   onChange: (v: string) => void;
+  desabilitado?: boolean;
 }) {
   return (
     <div className="space-y-2">
@@ -611,6 +644,7 @@ function CampoDeRitmo({
         id={id}
         type="number"
         min={0}
+        disabled={desabilitado}
         value={valor}
         onChange={(e) => onChange(e.target.value)}
       />

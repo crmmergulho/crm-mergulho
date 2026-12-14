@@ -16,6 +16,8 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { exigirPapelDeCampanhas } from "@/lib/campanhas/quem-usa-campanhas";
+import { CONFIGURACAO_PADRAO, lerConfiguracao } from "@/lib/campanhas/configuracao";
+import { podeMudarORitmo, ritmoDaCriacao } from "@/lib/campanhas/trava-do-ritmo";
 import { FILTRO_VAZIO } from "@/lib/campanhas/audiencia";
 import {
   camposDeGravacao,
@@ -118,6 +120,25 @@ export async function POST(req: NextRequest): Promise<Response> {
   // perde: `org.orgId` vem do portão `exigirPapelDeCampanhas()` acima, nunca do corpo, e entra
   // explicitamente em toda consulta abaixo.
   const supabase = createAdminClient();
+
+  // Mergulho (08/12/2026): abaixo de Administrador o ritmo NÃO vem do corpo — a
+  // campanha nasce com o padrão da empresa (Campanhas › Configurações). Se esse
+  // padrão não puder ser lido, a criação para: cair no "em branco" daria à
+  // campanha o ritmo do número, que é justamente o rápido demais.
+  let padrao = CONFIGURACAO_PADRAO;
+  if (!podeMudarORitmo(org.role)) {
+    const { data: empresa, error: erroDaEmpresa } = await supabase
+      .from("organizations")
+      .select("settings")
+      .eq("id", org.orgId)
+      .maybeSingle();
+    if (erroDaEmpresa) {
+      return fail("internal_error", t("Não foi possível ler o ritmo padrão da empresa."), 500, { requestId });
+    }
+    padrao = lerConfiguracao((empresa as { settings?: unknown } | null)?.settings);
+  }
+  const ritmo = ritmoDaCriacao({ role: org.role, pedido: entrada, padrao });
+
   // A conexão é conferida CONTRA A ORGANIZAÇÃO: a FK composta da 0375 recusaria
   // o número de outro tenant, mas a recusa do banco chegaria como erro genérico.
   // Sem número, o canal é E-MAIL: não há linha a conferir, e o formato vem da
@@ -147,7 +168,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // Rápida e broadcast só com modelo aprovado (migrations 0711 e 0712); o
   // broadcast, só no número que o faz e com variáveis de texto fixo.
   const velocidade = decidirVelocidade({
-    pedida: entrada.velocidade,
+    pedida: ritmo.velocidade,
     atual: "gradual",
     modo: conteudo.modo,
     transmissao: canal.transmissao,
@@ -170,11 +191,11 @@ export async function POST(req: NextRequest): Promise<Response> {
       base_legal: entrada.base_legal,
       lia_ref: entrada.lia_ref ?? null,
       audience_filter: entrada.audience_filter ?? FILTRO_VAZIO,
-      intervalo_segundos: entrada.intervalo_segundos ?? null,
-      janela_inicio_hora: entrada.janela_inicio_hora ?? null,
-      janela_fim_hora: entrada.janela_fim_hora ?? null,
-      teto_diario: entrada.teto_diario ?? null,
-      teto_horario: entrada.teto_horario ?? null,
+      intervalo_segundos: ritmo.intervalo_segundos,
+      janela_inicio_hora: ritmo.janela_inicio_hora,
+      janela_fim_hora: ritmo.janela_fim_hora,
+      teto_diario: ritmo.teto_diario,
+      teto_horario: ritmo.teto_horario,
       velocidade: velocidade.velocidade,
       split_messages: entrada.split_messages ?? false,
       pipeline_id: entrada.pipeline_id ?? null,
@@ -221,6 +242,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       base_legal: entrada.base_legal,
       numeros: 1 + (entrada.channel_session_ids ?? []).length,
       modo: conteudo.modo,
+      ...(ritmo.imposto ? { ritmo: "padrao_da_empresa" } : {}),
       ...(conteudo.colunas.provider_template_name ? { modelo: conteudo.colunas.provider_template_name } : {}),
     },
   });
