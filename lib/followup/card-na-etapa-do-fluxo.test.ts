@@ -1,7 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { decidirMovimento, levarCardParaEtapaDoFluxo } from "./card-na-etapa-do-fluxo";
+import {
+  decidirMovimento,
+  etapaDosFluxosManuais,
+  levarCardParaEtapaDoFluxo,
+} from "./card-na-etapa-do-fluxo";
 
 const ORG = "00000000-0000-4000-8000-000000000001";
 const FLUXO = "00000000-0000-4000-8000-000000000002";
@@ -123,6 +127,96 @@ describe("levarCardParaEtapaDoFluxo", () => {
     expect(await levarCardParaEtapaDoFluxo(admin, entrada, { mover })).toEqual({
       movido: false,
       motivo: "ja_na_etapa",
+    });
+    expect(mover).not.toHaveBeenCalled();
+  });
+});
+
+describe("Mergulho dez/2026: follow-up manual leva o card à etapa da organização", () => {
+  const COM_ETAPA = { settings: { followup: { etapa_dos_manuais: FOLLOW_UP } } };
+  const POINTER_MANUAL = {
+    ...POINTER_DE_ETAPA,
+    trigger_config: { kind: "manual", cancel_on_reply: true },
+  };
+
+  it("lê a etapa só quando é um uuid", () => {
+    expect(etapaDosFluxosManuais(COM_ETAPA.settings)).toBe(FOLLOW_UP);
+    expect(etapaDosFluxosManuais({ followup: { etapa_dos_manuais: "Follow-up" } })).toBeNull();
+    expect(etapaDosFluxosManuais({ campanhas: {} })).toBeNull();
+    expect(etapaDosFluxosManuais(null)).toBeNull();
+  });
+
+  it("fluxo manual leva o card aberto para a etapa da organização", async () => {
+    const { admin, filtros } = clienteFalso({
+      followup_flow_pointers: POINTER_MANUAL,
+      organizations: COM_ETAPA,
+      crm_stages: { pipeline_id: FUNIL },
+      crm_leads: { id: CARD, stage_id: EM_ATENDIMENTO },
+    });
+    const mover = vi.fn().mockResolvedValue({});
+
+    expect(await levarCardParaEtapaDoFluxo(admin, entrada, { mover })).toEqual({
+      movido: true,
+      leadId: CARD,
+      etapaId: FOLLOW_UP,
+    });
+    expect(mover).toHaveBeenCalledWith(
+      admin,
+      { organization_id: ORG, actor: entrada.actor, requestId: "req-1" },
+      CARD,
+      { to_stage_id: FOLLOW_UP },
+    );
+    // A configuração é a da organização de quem clicou, e a etapa precisa ser dela.
+    expect(filtros.organizations).toEqual([["id", ORG]]);
+    expect(filtros.crm_stages).toEqual([
+      ["organization_id", ORG],
+      ["id", FOLLOW_UP],
+    ]);
+  });
+
+  it("o fluxo de silêncio não move, mesmo com a etapa escolhida", async () => {
+    const { admin } = clienteFalso({
+      followup_flow_pointers: {
+        ...POINTER_DE_ETAPA,
+        trigger_config: { kind: "silence", params: { threshold_minutes: 1440 } },
+      },
+      organizations: COM_ETAPA,
+      crm_stages: { pipeline_id: FUNIL },
+      crm_leads: { id: CARD, stage_id: EM_ATENDIMENTO },
+    });
+    const mover = vi.fn();
+
+    expect(await levarCardParaEtapaDoFluxo(admin, entrada, { mover })).toEqual({
+      movido: false,
+      motivo: "fluxo_sem_etapa",
+    });
+    expect(mover).not.toHaveBeenCalled();
+  });
+
+  it("roteiro de atendimento não move, mesmo manual", async () => {
+    const { admin } = clienteFalso({
+      followup_flow_pointers: { ...POINTER_MANUAL, surface: "atendimento" },
+      organizations: COM_ETAPA,
+      crm_stages: { pipeline_id: FUNIL },
+      crm_leads: { id: CARD, stage_id: EM_ATENDIMENTO },
+    });
+    const mover = vi.fn();
+
+    expect((await levarCardParaEtapaDoFluxo(admin, entrada, { mover })).movido).toBe(false);
+    expect(mover).not.toHaveBeenCalled();
+  });
+
+  it("etapa escolhida que não é da organização não move", async () => {
+    const { admin } = clienteFalso({
+      followup_flow_pointers: POINTER_MANUAL,
+      organizations: COM_ETAPA,
+      crm_leads: { id: CARD, stage_id: EM_ATENDIMENTO },
+    });
+    const mover = vi.fn();
+
+    expect(await levarCardParaEtapaDoFluxo(admin, entrada, { mover })).toEqual({
+      movido: false,
+      motivo: "fluxo_sem_etapa",
     });
     expect(mover).not.toHaveBeenCalled();
   });

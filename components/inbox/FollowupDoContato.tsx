@@ -10,6 +10,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { rotuloDoStatus, tomDoStatus } from "@/lib/followup/eventos-legiveis";
+import { fluxosQueOBotaoOferece } from "@/lib/followup/fluxos-do-botao";
 
 /**
  * O enrollment vivo, como `ENROLLMENT_LIST_COLUMNS` o devolve.
@@ -33,6 +34,7 @@ type FlowRow = {
   name: string;
   status: string;
   active_version_id: string | null;
+  trigger_config?: unknown;
 };
 
 /**
@@ -169,7 +171,7 @@ export function FollowupDoContato({
   const vivo = (doContato ?? []).find((e) => STATUS_QUE_OCUPAM_A_VAGA.includes(e.status)) ?? null;
   const dormente = vivo ? null : ((doContato ?? []).find((e) => e.status === STATUS_DORMENTE) ?? null);
   const exibido = vivo ?? dormente;
-  const fluxosAtivos = (fluxos ?? []).filter((f) => f.status === "active" && f.active_version_id);
+  const fluxosAtivos = fluxosQueOBotaoOferece(fluxos ?? []);
   const nomeDoFluxo = (pointerId: string) => (fluxos ?? []).find((f) => f.id === pointerId)?.name ?? null;
 
   const iniciar = useCallback(async () => {

@@ -17,12 +17,22 @@
  *
  * Melhor esforço: quem chama já gravou a inscrição, e ela não volta atrás se o
  * movimento falhar.
+ *
+ * Fluxo de gatilho MANUAL (Mergulho, dez/2026): os follow-ups por tema não têm
+ * etapa no gatilho, e o card ficava parado em "Em atendimento" enquanto as
+ * mensagens saíam. Quando a organização escolhe uma etapa em
+ * `settings.followup.etapa_dos_manuais`, o fluxo manual leva o card para ela.
+ * Sem a escolha, nada muda. O fluxo de silêncio (boas-vindas) e o roteiro de
+ * atendimento continuam sem mover: o primeiro só vale em Novo contato, o
+ * segundo é do turno.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
 
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { Actor } from "@/lib/api/handlers/types";
-import { etapaQueOPointerArma } from "@/lib/followup/gatilho-etapa";
+import { triggerConfigSchema } from "@/lib/followup/api-schemas";
+import { etapaQueOPointerArma, type LinhaDePointer } from "@/lib/followup/gatilho-etapa";
 
 export type MotivoSemMovimento = "fluxo_sem_etapa" | "sem_card_aberto" | "ja_na_etapa";
 
@@ -45,6 +55,23 @@ export function decidirMovimento(
   if (!card) return { mover: false, motivo: "sem_card_aberto" };
   if (card.stage_id === etapaDoFluxo) return { mover: false, motivo: "ja_na_etapa" };
   return { mover: true, leadId: card.id, etapaId: etapaDoFluxo };
+}
+
+/** A etapa que a organização escolheu para os fluxos manuais, ou `null`. */
+export function etapaDosFluxosManuais(settings: unknown): string | null {
+  if (!settings || typeof settings !== "object") return null;
+  const followup = (settings as Record<string, unknown>).followup;
+  if (!followup || typeof followup !== "object") return null;
+  const escolhida = (followup as Record<string, unknown>).etapa_dos_manuais;
+  const etapa = z.string().uuid().safeParse(escolhida);
+  return etapa.success ? etapa.data : null;
+}
+
+/** Publicado, do relógio (não roteiro de atendimento) e de gatilho `manual`. */
+export function ehFluxoManual(row: LinhaDePointer): boolean {
+  if (!row.active_version_id || row.surface === "atendimento") return false;
+  const parsed = triggerConfigSchema.safeParse(row.trigger_config);
+  return parsed.success && parsed.data.kind === "manual";
 }
 
 export interface EntradaDoMovimento {
@@ -73,7 +100,16 @@ export async function levarCardParaEtapaDoFluxo(
     .eq("id", pointerId)
     .maybeSingle();
   if (pointerErr) throw new Error(pointerErr.message);
-  const etapaDoFluxo = pointer ? etapaQueOPointerArma(pointer) : null;
+  let etapaDoFluxo = pointer ? etapaQueOPointerArma(pointer) : null;
+  if (!etapaDoFluxo && pointer && ehFluxoManual(pointer)) {
+    const { data: org, error: orgErr } = await admin
+      .from("organizations")
+      .select("settings")
+      .eq("id", organizationId)
+      .maybeSingle();
+    if (orgErr) throw new Error(orgErr.message);
+    etapaDoFluxo = etapaDosFluxosManuais((org as { settings?: unknown } | null)?.settings);
+  }
   if (!etapaDoFluxo) return { movido: false, motivo: "fluxo_sem_etapa" };
 
   // A etapa diz o funil; o card que se move é o ABERTO do contato nesse funil.
