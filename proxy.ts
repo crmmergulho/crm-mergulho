@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 import { fetchDoServidor } from "@/lib/supabase/fetch-do-servidor";
 import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
 import { isPublicPath } from "@/lib/auth/public-paths";
+import { ehDescobertaDeOAuth, respostaSemOAuth } from "@/lib/mcp/sem-oauth";
 import { validarIdentidade } from "@/lib/supabase/identidade-validada";
 import { CABECALHO_SEM_CSS, PARAMETRO_SEM_CSS } from "@/lib/branding/sem-css-personalizado";
 import {
@@ -64,6 +65,12 @@ export async function proxy(request: NextRequest) {
   // documentation of the intended deploy topology.
   const host = request.headers.get("host") ?? "";
   const isAdminSurface = host.startsWith("admin.") || pathname.startsWith("/admin");
+
+  // O MCP não tem OAuth (só token `dsk_`): os endereços de descoberta de OAuth
+  // respondem 404, e não 307 para o /login. Ver `lib/mcp/sem-oauth.ts`.
+  if (ehDescobertaDeOAuth(pathname)) {
+    return respostaSemOAuth(requestId);
+  }
 
   if (isPublicPath(pathname)) {
     return response;
