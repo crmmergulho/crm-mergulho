@@ -320,6 +320,33 @@ describe("executeCallWebhook", () => {
     await close();
   });
 
+  it("MERGULHO: com incluir_id_de_origem o card leva o external_id; sem ele, não", async () => {
+    const corpos: string[] = [];
+    server = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        corpos.push(Buffer.concat(chunks).toString("utf8"));
+        res.writeHead(200);
+        res.end("ok");
+      });
+    });
+    const { port, close } = await listen(server);
+
+    const ctx = baseCtx();
+    ctx.context = {
+      lead: { id: "lead-1", title: "Card", external_id: "origem:33333333-3333-4333-8333-333333333333" },
+      contact: { id: "contact-1", name: "Responsável", phone_number: "+5534999990000" },
+    };
+    const url = `http://127.0.0.1:${port}/hook`;
+    expect((await executeCallWebhook(ctx, { url, incluir_id_de_origem: true }, { skipUrlCheck: true })).status).toBe("success");
+    expect((await executeCallWebhook(ctx, { url }, { skipUrlCheck: true })).status).toBe("success");
+    expect(JSON.parse(corpos[0]!).data.lead.external_id).toBe("origem:33333333-3333-4333-8333-333333333333");
+    expect(JSON.parse(corpos[1]!).data.lead).not.toHaveProperty("external_id");
+
+    await close();
+  });
+
   it("MERGULHO: com incluir_ficha_do_contato o contato leva a ficha, e só ela", async () => {
     let received: { body: string } | undefined;
     server = createServer((req, res) => {

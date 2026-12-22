@@ -7,6 +7,15 @@ import type { ActionResultDetail } from "./types";
  * (um erro pode carregar telefone, CPF ou nome sem espaços).
  */
 const CODIGOS_DAS_ACOES = new Set([
+  // MERGULHO (mergulho.26): o aviso à pessoa escolhida no card (notify_team › para_contato_do_campo).
+  "campo_vazio",
+  "canal_nao_encontrado",
+  "contato_bloqueado",
+  "contato_do_campo_ambiguo",
+  "contato_do_campo_nao_encontrado",
+  "contato_sem_telefone",
+  "leitura_dos_contatos_falhou",
+  "telefone_do_contato_invalido",
   "acao_alvo_desconhecida",
   "acao_fecharia_laco",
   "aguardando_o_canal",

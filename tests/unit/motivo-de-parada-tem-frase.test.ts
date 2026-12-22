@@ -79,6 +79,13 @@ const COMO_CONSERTAR =
  */
 const ORIGENS: DeclaracaoDeOrigem[] = [
   {
+    arquivo: "lib/automation/actions/notify-team.ts",
+    expressao: "escolha.motivo",
+    porque:
+      "MERGULHO (mergulho.26): o aviso à pessoa escolhida no card devolve pelo `reason` o motivo de não ter achado UM contato; os códigos possíveis são varridos no produtor declarado ao lado",
+    produtor: { arquivo: "lib/automation/actions/para-contato-do-campo.ts" },
+  },
+  {
     arquivo: "lib/automation/actions/send-ai-message.ts",
     expressao: "guarda.reason",
     porque:

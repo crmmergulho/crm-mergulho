@@ -364,6 +364,47 @@ describe("painel da conversa — ordem da Mergulho", () => {
     expect(negocios.textContent).not.toContain("Professor");
   });
 
+  it("MERGULHO (mergulho.26): Data e Horário da aula entram no módulo da aula, antes do Professor", async () => {
+    get.mockResolvedValue(
+      resumo({
+        stage_id: "s-dados",
+        etapas_do_funil: ETAPAS,
+        field_defs: [
+          ...CAMPOS,
+          { key: "professor", label: "Professor", type: "select", options: [{ value: "Prof. A", label: "Prof. A" }] },
+          { key: "horario_da_aula", label: "Horário da aula", type: "text" },
+          { key: "data_da_aula", label: "Data da aula", type: "date" },
+        ],
+        custom_fields: { professor: "Prof. A", horario_da_aula: "9h" },
+      }),
+    );
+    renderPainel();
+
+    const aula = await screen.findByTestId("inbox-professor-do-negocio");
+    const negocios = screen.getByTestId("inbox-campos-lead");
+    const texto = aula.textContent ?? "";
+    expect(texto.indexOf("Data da aula")).toBeGreaterThanOrEqual(0);
+    expect(texto.indexOf("Data da aula")).toBeLessThan(texto.indexOf("Horário da aula"));
+    expect(texto.indexOf("Horário da aula")).toBeLessThan(texto.indexOf("Professor"));
+    expect(negocios.textContent).not.toContain("Data da aula");
+    expect(negocios.textContent).not.toContain("Horário da aula");
+  });
+
+  it("funil só com a Data da aula (Evox, sem professor) desenha o módulo com ela", async () => {
+    get.mockResolvedValue(
+      resumo({
+        stage_id: "s-dados",
+        etapas_do_funil: ETAPAS,
+        field_defs: [...CAMPOS, { key: "data_da_aula", label: "Data da aula", type: "date" }],
+      }),
+    );
+    renderPainel();
+
+    const aula = await screen.findByTestId("inbox-professor-do-negocio");
+    expect(aula.textContent).toContain("Data da aula");
+    expect(aula.textContent).not.toContain("Professor");
+  });
+
   it("funil sem o campo Professor (Evox) não desenha o módulo", async () => {
     get.mockResolvedValue(resumo({ stage_id: "s-dados", etapas_do_funil: ETAPAS, field_defs: CAMPOS }));
     renderPainel();

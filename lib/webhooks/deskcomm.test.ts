@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { etiquetasDoEnvio, isDeskcommPayload, mapDeskcommPayload, ORIGEM_DESKCOMM } from "./deskcomm";
+import { etiquetasDoEnvio, isDeskcommPayload, mapDeskcommPayload, ORIGEM_DESKCOMM, retornoDoEnvio } from "./deskcomm";
 
 /** O envelope que `call_webhook` monta (`lib/automation/actions/call-webhook.ts`). */
 function envelope(sobrescrever: Record<string, unknown> = {}) {
@@ -87,5 +87,31 @@ describe("etiquetasDoEnvio", () => {
     expect(etiquetasDoEnvio(muitas)).toHaveLength(20);
     expect(etiquetasDoEnvio([1, "", "  ", "x".repeat(41), " Ok "])).toEqual(["ok"]);
     expect(etiquetasDoEnvio("nat. bebês")).toEqual([]);
+  });
+});
+
+describe("MERGULHO: a volta do card (a unidade devolve a matrícula)", () => {
+  const CARD = "33333333-3333-4333-8333-333333333333";
+
+  it("o id de origem do card da unidade aponta o card daqui: é volta", () => {
+    expect(retornoDoEnvio(`${ORIGEM_DESKCOMM}:${CARD.toUpperCase()}`, "lead.won")).toEqual({
+      leadId: CARD,
+      evento: "lead.won",
+    });
+  });
+
+  it("sem id de origem, de outra origem ou torto: envio comum", () => {
+    expect(retornoDoEnvio(null, "lead.won")).toBeNull();
+    expect(retornoDoEnvio("rdstation:123", "lead.won")).toBeNull();
+    expect(retornoDoEnvio(`${ORIGEM_DESKCOMM}:nao-e-um-id`, "lead.won")).toBeNull();
+    expect(retornoDoEnvio(`${ORIGEM_DESKCOMM}:${CARD}`, null)).toBeNull();
+  });
+
+  it("o envelope leva a volta só quando o card do remetente traz o id de origem", () => {
+    const volta = envelope();
+    volta.event = "lead.won";
+    (volta.data.lead as Record<string, unknown>).external_id = `${ORIGEM_DESKCOMM}:${CARD}`;
+    expect(mapDeskcommPayload(volta)?.retornoDoCard).toEqual({ leadId: CARD, evento: "lead.won" });
+    expect(mapDeskcommPayload(envelope())?.retornoDoCard).toBeNull();
   });
 });

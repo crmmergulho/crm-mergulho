@@ -108,7 +108,7 @@ export const ROTULO_DO_MODULO: Record<IdModuloDaLateral, string> = {
   "tags-do-contato": "Tags do contato",
   observacoes: "Observações",
   "etapa-do-funil": "Etapa do funil",
-  professor: "Professor",
+  professor: "Aula experimental",
   carteira: "Carteira",
   anuncio: "Anúncio de origem",
   "perfil-enriquecido": "Sobre a empresa",

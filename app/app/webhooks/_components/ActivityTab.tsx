@@ -312,6 +312,17 @@ const MOTIVO_DA_PARADA: Record<string, string> = {
   whatsapp_falhou: "O canal do número da equipe recusou a mensagem agora. A automação tenta de novo no próximo disparo.",
   whatsapp_enviado: "A equipe foi avisada pelo WhatsApp.",
   canal_nao_suportado: "A regra guarda um canal que esta ação não envia. Abra a automação e salve de novo com o WhatsApp da equipe.",
+  /* MERGULHO (mergulho.26): o aviso à pessoa da equipe escolhida no card
+     (`para_contato_do_campo`, o professor da aula experimental). Emitidos em
+     lib/automation/actions/notify-team.ts e lib/automation/actions/para-contato-do-campo.ts. */
+  campo_vazio: "O campo do card que escolhe quem recebe o aviso está vazio, então ninguém foi avisado.",
+  contato_do_campo_nao_encontrado: "Nenhum contato com a etiqueta pedida tem o nome escolhido no card. Confira o nome no contato.",
+  contato_do_campo_ambiguo: "Mais de um contato com a etiqueta pedida tem o nome escolhido no card, então ninguém foi avisado.",
+  contato_bloqueado: "O contato escolhido no card está bloqueado para mensagens.",
+  contato_sem_telefone: "O contato escolhido no card não tem telefone cadastrado.",
+  telefone_do_contato_invalido: "O telefone do contato escolhido no card não é válido para este canal.",
+  leitura_dos_contatos_falhou: "Não foi possível ler os contatos agora, então ninguém foi avisado.",
+  canal_nao_encontrado: "O número que envia este aviso não está mais entre as conexões desta organização.",
   /* #2726 — a ação `send_email`. Os códigos nascem em
      lib/automation/actions/send-email.ts e chegam aos DOIS canais da tela:
      `detail.reason` nas recusas (pelo `para.motivo`, origem declarada em

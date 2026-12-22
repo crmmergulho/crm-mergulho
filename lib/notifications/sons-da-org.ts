@@ -66,7 +66,25 @@ export function extensaoDoAudio(tipo: TipoDeAudio): string {
  * É A regra de quais avisos pedem gente: o resto da Central (modelo revisado,
  * promessa sem dono, tarefa que morreu) fica só na tela.
  */
-export function somDoAviso(aviso: { kind: string; ref_kind: string | null; title?: string | null }): TipoDeSom | null {
+/**
+ * MERGULHO (22/12/2026): o WhatsApp da empresa caiu. A queda de 30/11 foi
+ * avisada às 21h24 só na Central, ninguém viu, e o número da SDR ficou 18 horas
+ * fora do CRM. Conta só o aviso CRÍTICO (fora do ar, precisa do QR, a Meta
+ * recusou): o "não deu para verificar" (`warn`) segue só na Central. O QR
+ * nasce sempre crítico, então conta também quando a lista não traz a gravidade.
+ */
+export function avisoDeConexaoCaida(aviso: { kind: string; severity?: string | null }): boolean {
+  if (aviso.kind === "qr_rescan") return aviso.severity !== "warn";
+  return aviso.kind === "channel_number_alert" && aviso.severity === "critical";
+}
+
+export function somDoAviso(aviso: {
+  kind: string;
+  ref_kind: string | null;
+  title?: string | null;
+  severity?: string | null;
+}): TipoDeSom | null {
+  if (avisoDeConexaoCaida(aviso)) return "pessoa";
   if (aviso.kind === "handoff") return "pessoa";
   // A IA preparou uma proposta e só uma pessoa pode revisar e enviar: conferir
   // o modelo, os itens e os preços é decisão de quem responde ao cliente. Sem
@@ -91,7 +109,7 @@ export function somDoAviso(aviso: { kind: string; ref_kind: string | null; title
  */
 export function sonsNovos(
   vistos: ReadonlySet<string> | null,
-  avisos: ReadonlyArray<{ id: string; kind: string; ref_kind: string | null; title?: string | null }>,
+  avisos: ReadonlyArray<{ id: string; kind: string; ref_kind: string | null; title?: string | null; severity?: string | null }>,
 ): TipoDeSom[] {
   if (vistos === null) return [];
   const tipos = new Set<TipoDeSom>();

@@ -436,7 +436,11 @@ export async function executeCallWebhook(
     }
   }
 
-  const leadPublic = projectPublicFields(ctx.context.lead, LEAD_PUBLIC_FIELDS);
+  // MERGULHO (22/12/2026): o `external_id` sai só com o opt-in da volta.
+  const leadPublic = projectPublicFields(
+    ctx.context.lead,
+    config.incluir_id_de_origem === true ? [...LEAD_PUBLIC_FIELDS, "external_id"] : LEAD_PUBLIC_FIELDS,
+  );
   const contactPublic = projectPublicFields(
     ctx.context.contact,
     config.incluir_ficha_do_contato === true

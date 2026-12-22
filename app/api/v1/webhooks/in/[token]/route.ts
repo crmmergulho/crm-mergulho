@@ -25,6 +25,7 @@ import type { CreateLeadInput } from "@/lib/schemas";
 import { mapInboundPayload, extrairAtribuicaoDoInbound, verifyInboundSignature, type FieldMap } from "@/lib/webhooks/inbound";
 import { isDeskcommPayload, mapDeskcommPayload, type DeskcommMapped } from "@/lib/webhooks/deskcomm";
 import { completarFichaDoContato } from "@/lib/webhooks/ficha-do-contato";
+import { aplicarRetornoDoCard } from "@/lib/webhooks/retorno-do-card";
 import { HEADER_ASSINATURA_DE_ENTRADA } from "@/lib/webhooks/assinatura";
 import { encontrarContatoPorTelefoneComNome } from "@/lib/channels/contato-por-telefone";
 import {
@@ -318,6 +319,23 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     respondiMapped === null && rdStationMapped === null && elementorMapped === null && isDeskcommPayload(payload)
       ? mapDeskcommPayload(payload)
       : null;
+
+  // MERGULHO (22/12/2026): a VOLTA do card. A unidade fechou a matrícula e
+  // devolveu o envelope; o `external_id` do card dela aponta o card ORIGINAL
+  // desta organização, que vai para a etapa de ganho. Nada é criado aqui: a
+  // volta que não acha o card é ignorada (`lib/webhooks/retorno-do-card.ts`).
+  if (deskcommMapped?.retornoDoCard) {
+    if (!source.secret_encrypted) {
+      return ok({ retorno: "entrada_sem_assinatura" }, { requestId });
+    }
+    const desfecho = await aplicarRetornoDoCard(admin, {
+      organizationId: source.organization_id as string,
+      webhookSourceId: source.id as string,
+      requestId,
+      volta: deskcommMapped.retornoDoCard,
+    });
+    return ok({ retorno: desfecho }, { requestId });
+  }
 
   // Idempotência (spec §5): `external_id` é campo reservado do envio — quem
   // integra via sistema (Zapier/n8n/loja) manda o ID único do disparo e o

@@ -50,6 +50,37 @@ function str(v: unknown): string | null {
 }
 
 /**
+ * MERGULHO (22/12/2026): a VOLTA do card. O card que nasceu de um envio guarda
+ * `external_id = <origem>:<id do card de origem>`. Quando o CRM que o recebeu
+ * devolve o envelope (regra com `incluir_id_de_origem`), esse id aponta o card
+ * ORIGINAL de quem recebe a volta, e a rota aplica a volta em vez de criar
+ * card (`retorno-do-card.ts`).
+ */
+export interface RetornoDoCard {
+  /** O id do card de origem (precisa ser da organização que recebe). */
+  leadId: string;
+  /** O gatilho da regra que devolveu (`lead.won`). */
+  evento: string;
+}
+
+const ID_DE_ORIGEM = new RegExp(
+  `^${ORIGEM_DESKCOMM}:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`,
+  "i",
+);
+
+/** Puro: a volta que o envelope pede, ou `null` num envio comum. */
+export function retornoDoEnvio(
+  externalIdDoRemetente: unknown,
+  evento: unknown,
+): RetornoDoCard | null {
+  const id = str(externalIdDoRemetente);
+  const gatilho = str(evento);
+  if (!id || !gatilho) return null;
+  const achado = ID_DE_ORIGEM.exec(id);
+  return achado?.[1] ? { leadId: achado[1].toLowerCase(), evento: gatilho } : null;
+}
+
+/**
  * O corpo é o envelope de saída de um DeskcommCRM?
  *
  * ESTRITA de propósito: `event` e `delivery_id` de topo (o carimbo do envio) e
@@ -85,6 +116,8 @@ export interface DeskcommMapped extends MappedLead {
   etiquetasDoCard: string[];
   /** O que a ficha do contato de origem trouxe (vazia sem o opt-in). */
   fichaDoContato: FichaDoEnvio;
+  /** A volta do card, quando o envelope devolve um card nosso (null no envio comum). */
+  retornoDoCard: RetornoDoCard | null;
 }
 
 /** Puro, sem I/O. Chamar só depois de `isDeskcommPayload`. */
@@ -121,5 +154,6 @@ export function mapDeskcommPayload(payload: unknown): DeskcommMapped {
     etiquetasDoContato: etiquetasDoEnvio(contato.tags),
     etiquetasDoCard: etiquetasDoEnvio(card.tags),
     fichaDoContato: fichaDoEnvio(contato),
+    retornoDoCard: retornoDoEnvio(card.external_id, raiz.event),
   };
 }

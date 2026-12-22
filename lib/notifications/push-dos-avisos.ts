@@ -60,7 +60,7 @@ import {
 } from "./push-de-venda";
 import { truncar, type PushPayload } from "./push_payload";
 import { responsaveisDaConversa } from "./destinatarios-da-mensagem";
-import { somDoAviso } from "./sons-da-org";
+import { avisoDeConexaoCaida, somDoAviso } from "./sons-da-org";
 import type { DestinoDoPush } from "./web_push";
 
 /** Sem destino próprio, o push abre a Central — onde o aviso está. */
@@ -98,6 +98,8 @@ type Aviso = {
   title: string;
   body: string | null;
   para_user_id: string | null;
+  /** A gravidade: decide se o WhatsApp caído vai ao celular. */
+  severity?: string | null;
 };
 
 /**
@@ -141,7 +143,7 @@ export async function pushDoAvisoDaCentral(
   // ⚠️ Organização junto do id: o client é service-role e ignora RLS.
   const { data, error } = await admin
     .from("agent_inbox_items")
-    .select("id, kind, ref_kind, ref_id, title, body, para_user_id")
+    .select("id, kind, ref_kind, ref_id, title, body, para_user_id, severity")
     .eq("organization_id", orgId)
     .eq("id", itemId)
     .maybeSingle();
@@ -219,6 +221,13 @@ async function montarPush(admin: SupabaseClient, orgId: string, item: Aviso): Pr
   if (som === null) return null;
   const { idioma, fuso, visibilidade } = await organizacaoDoPush(admin, orgId);
   const tag = `aviso:${item.id}`;
+
+  // MERGULHO (22/12/2026): o WhatsApp da empresa caiu. Vai a quem vê a Central
+  // (a administradora e quem atende), com o texto do aviso e o atalho para lá.
+  if (avisoDeConexaoCaida(item)) {
+    const corpo = truncar(item.body ?? "");
+    return { payload: { title: truncar(item.title), body: corpo, corpoSemPrevia: corpo, tag, href: CENTRAL } };
+  }
 
   // Sem saldo no provedor: o título já nasceu no idioma da organização
   // (`espera-de-saldo.ts`); o corpo diz o remédio, que fica fora do CRM.

@@ -603,6 +603,13 @@ const acoesFixas = [
        * da SDR para a unidade o ligam; sem ele o corpo é o de sempre.
        */
       incluir_ficha_do_contato: z.boolean().optional(),
+      /**
+       * MERGULHO (22/12/2026): leva o `external_id` do card no corpo, para a
+       * VOLTA da matrícula achar o card de origem no outro CRM (ver
+       * `lib/webhooks/retorno-do-card.ts`). Só as regras de matrícula das
+       * unidades o ligam; sem ele o corpo é o de sempre.
+       */
+      incluir_id_de_origem: z.boolean().optional(),
     }),
   }),
   // #2647 — a ação alcança o fluxo de ATENDIMENTO, e o caminho é o do produto
@@ -693,6 +700,18 @@ const acoesFixas = [
     // WhatsApp como se o pedido tivesse sido respeitado.
     config: z.strictObject({
       canal: z.literal("whatsapp"),
+      // MERGULHO (22/12/2026): o aviso para UMA pessoa da equipe escolhida
+      // no card (o professor da aula experimental). O destino continua sem
+      // número colado: é o contato desta organização com a etiqueta pedida
+      // e o nome que está no campo do card. Ver `para-contato-do-campo.ts`.
+      para_contato_do_campo: z
+        .strictObject({
+          campo: z.string().regex(/^[a-z0-9_]{1,64}$/),
+          etiqueta: z.string().trim().min(1).max(40),
+          channel_session_id: z.string().uuid(),
+          template: z.string().trim().min(1).max(2000),
+        })
+        .optional(),
     }),
   }),
 ] as const;

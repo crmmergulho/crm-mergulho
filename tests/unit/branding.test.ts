@@ -211,20 +211,20 @@ const MARCA_CONGELADA: Record<string, EntradaDeMarca> = {
   "app/api/v1/webhooks/in/[token]/route.ts": {
     categoria: "PROTOCOLO",
     motivo:
-      "Mergulho (mergulho.9; ficha do contato na mergulho.25): a rota de entrada chama o leitor do envelope de outro DeskcommCRM (`lib/webhooks/deskcomm.ts`); os nomes são do formato do remetente, não marca na tela",
-    marcas: ["deskcomm", "deskcomm", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped.etiquetasdocontato", "deskcommmapped.etiquetasdocontato.length", "deskcommmapped.fichadocontato", "isdeskcommpayload", "isdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload"],
+      "Mergulho (mergulho.9; ficha do contato na mergulho.25; volta da matrícula na mergulho.26): a rota de entrada chama o leitor do envelope de outro DeskcommCRM (`lib/webhooks/deskcomm.ts`); os nomes são do formato do remetente, não marca na tela",
+    marcas: ["deskcomm", "deskcomm", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped.etiquetasdocontato", "deskcommmapped.etiquetasdocontato.length", "deskcommmapped.fichadocontato", "deskcommmapped.retornodocard", "isdeskcommpayload", "isdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload"],
   },
   "lib/webhooks/deskcomm.test.ts": {
     categoria: "PROTOCOLO",
     motivo:
       "guarda do contrato acima: o teste monta o envelope que o DeskcommCRM remetente manda e reprova quem mudar a leitura",
-    marcas: ["deskcomm", "deskcomm", "deskcomm_card_id", "deskcomm_evento", "deskcommcrm", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "origem_deskcomm", "origem_deskcomm"],
+    marcas: ["deskcomm", "deskcomm", "deskcomm_card_id", "deskcomm_evento", "deskcommcrm", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "isdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload", "origem_deskcomm", "origem_deskcomm", "origem_deskcomm", "origem_deskcomm", "origem_deskcomm", "origem_deskcomm"],
   },
   "lib/webhooks/deskcomm.ts": {
     categoria: "PROTOCOLO",
     motivo:
-      "Mergulho (mergulho.9): reconhece o envelope que OUTRO DeskcommCRM manda pelo \"Avisar outro sistema\" (ligação SDR → unidades). Os nomes descrevem o formato do remetente, não a marca exibida; a origem gravada (`origem_deskcomm`, `deskcomm_card_id`) é o que a unidade usa para não duplicar o card",
-    marcas: ["deskcomm", "deskcomm", "deskcommmapped", "deskcommmapped", "isdeskcommpayload", "mapdeskcommpayload", "origem_deskcomm", "origem_deskcomm", "source_metadata.deskcomm_card_id", "source_metadata.deskcomm_evento"],
+      "Mergulho (mergulho.9): reconhece o envelope que OUTRO DeskcommCRM manda pelo \"Avisar outro sistema\" (ligação SDR → unidades). Os nomes descrevem o formato do remetente, não a marca exibida; a origem gravada (`origem_deskcomm`, `deskcomm_card_id`) é o que a unidade usa para não duplicar o card, e o que a SDR usa para achar o card de origem na volta da matrícula (mergulho.26)",
+    marcas: ["deskcomm", "deskcomm", "deskcommmapped", "deskcommmapped", "isdeskcommpayload", "mapdeskcommpayload", "origem_deskcomm", "origem_deskcomm", "origem_deskcomm", "source_metadata.deskcomm_card_id", "source_metadata.deskcomm_evento"],
   },
   // ─── PROTOCOLO — contrato de fio. Renomear quebra integração alheia. ───
   "lib/ai/pontos/pkce-da-assinatura.ts": {

@@ -60,6 +60,16 @@ import { carregarResumoParaAEquipe, leadDoContexto } from "../resumo-do-evento";
 import type { ActionCtx, ActionExecutor, ActionResultDetail } from "../types";
 import { registerAction } from "@/lib/automation/actions";
 import type { ModeloDoAviso } from "@/lib/escalacao/modelo-do-aviso";
+import { renderTemplate } from "@/lib/automation/template";
+import { instanteDoEnvio } from "@/lib/automation/instante-do-envio";
+import { adiarAteAJanelaAbrir } from "@/lib/automation/janela-do-canal";
+import {
+  escolherContatoDoCampo,
+  lerParaContatoDoCampo,
+  valorDoCampoDoCard,
+  type CandidatoDoCampo,
+  type ParaContatoDoCampo,
+} from "./para-contato-do-campo";
 
 const TIPO = "notify_team";
 
@@ -278,13 +288,101 @@ async function enviaPorWhatsApp(
 }
 
 /**
+ * MERGULHO (22/12/2026): o aviso para a pessoa da equipe escolhida no card (o
+ * professor da aula experimental), pelo número da PRÓPRIA empresa.
+ *
+ * Mesmo transporte direto do aviso de sempre, e as mesmas checagens de canal.
+ * O destinatário é o contato desta organização com a etiqueta pedida e o nome
+ * que está no campo do card (`para-contato-do-campo.ts`); o texto é o da regra,
+ * com as variáveis do aluno. Cada recusa sai com o motivo na Atividade.
+ */
+async function enviaParaContatoDoCampo(ctx: ActionCtx, para: ParaContatoDoCampo): Promise<ActionResultDetail> {
+  const valor = valorDoCampoDoCard(ctx.context.lead, para.campo);
+  if (valor === null) return { type: TIPO, status: "skipped", detail: { reason: "campo_vazio", campo: para.campo } };
+
+  // ⚠️ Organização junto da busca: o client é service-role e ignora RLS.
+  const { data, error } = await ctx.admin
+    .from("contacts")
+    .select("id, name, display_name, phone_number, is_blocked")
+    .eq("organization_id", ctx.organizationId)
+    .contains("tags", [para.etiqueta])
+    .is("is_merged_into", null)
+    .eq("is_anonymized", false)
+    .limit(200);
+  if (error) {
+    return { type: TIPO, status: "failed", detail: { reason: "leitura_dos_contatos_falhou", error: error.message } };
+  }
+  const escolha = escolherContatoDoCampo(valor, (data ?? []) as CandidatoDoCampo[]);
+  if (!escolha.ok) return { type: TIPO, status: "skipped", detail: { reason: escolha.motivo, campo: para.campo } };
+  const contato = escolha.contato;
+  if (contato.is_blocked === true) {
+    return { type: TIPO, status: "skipped", detail: { reason: "contato_bloqueado", contato_id: contato.id } };
+  }
+  if (!contato.phone_number) {
+    return { type: TIPO, status: "skipped", detail: { reason: "contato_sem_telefone", contato_id: contato.id } };
+  }
+
+  const canal = await canalDaEquipe(ctx.admin, ctx.organizationId, para.channel_session_id);
+  if (canal === null) return { type: TIPO, status: "skipped", detail: { reason: "canal_nao_encontrado" } };
+  const bloqueio = await motivoDeBloqueioDoCanal(canal, null);
+  if (bloqueio !== null) return { type: TIPO, status: "skipped", detail: { reason: bloqueio } };
+
+  const { criarTransporteDoAviso } = await import("@/lib/escalacao/aviso-ao-suporte.handler");
+  const transporte = await criarTransporteDoAviso(ctx.admin as never);
+  if (!(await transporte.configurado(ctx.organizationId, canal as never))) {
+    return { type: TIPO, status: "skipped", detail: { reason: "canal_sem_chave" } };
+  }
+  const destino = await transporte.resolveDestino(ctx.organizationId, canal as never, contato.phone_number);
+  if (destino === null) {
+    return { type: TIPO, status: "failed", detail: { reason: "telefone_do_contato_invalido", contato_id: contato.id } };
+  }
+
+  const instante = await instanteDoEnvio(ctx.admin, ctx.organizationId, para.template);
+  const texto = renderTemplate(para.template, ctx.context, undefined, instante).trim();
+  if (texto === "") return { type: TIPO, status: "skipped", detail: { reason: "texto_vazio" } };
+
+  const agora = new Date();
+  try {
+    await transporte.envia(ctx.organizationId, canal as never, destino, texto);
+  } catch (err) {
+    return {
+      type: TIPO,
+      status: "failed",
+      detail: { reason: "whatsapp_falhou", error: String(err instanceof Error ? err.message : err) },
+    };
+  }
+  const { criarPacingDoCanal } = await import("@/lib/agent-engine/pacing/ledger-supabase");
+  await (await criarPacingDoCanal(ctx.admin)).registraEnvio(ctx.organizationId, canal.id, agora);
+  return {
+    type: TIPO,
+    status: "success",
+    detail: { reason: "whatsapp_enviado", canal: "whatsapp", destino: "contato_do_campo", contato_id: contato.id },
+  };
+}
+
+/** A espera do aviso à pessoa do card: janela de envio e espaçamento do número da empresa. */
+async function esperaDoContatoDoCampo(ctx: ActionCtx, para: ParaContatoDoCampo): Promise<string | null> {
+  const foraDaJanela = await adiarAteAJanelaAbrir(ctx.admin, ctx.organizationId, para.channel_session_id);
+  if (foraDaJanela) return foraDaJanela;
+  const canal = await canalDaEquipe(ctx.admin, ctx.organizationId, para.channel_session_id);
+  if (canal === null) return null;
+  if ((await motivoDeBloqueioDoCanal(canal, null)) !== null) return null;
+  const { criarPacingDoCanal } = await import("@/lib/agent-engine/pacing/ledger-supabase");
+  const pacing = await criarPacingDoCanal(ctx.admin);
+  const decisao = await pacing.decide(ctx.organizationId, canal.id, new Date());
+  return decisao.liberado ? null : decisao.liberaEm.toISOString();
+}
+
+/**
  * O resumo sai quando o WhatsApp da EQUIPE pode enviar AGORA.
  *
  * `postponeUntil` é o mecanismo esperado (mesmo de `send_whatsapp_message`):
  * a régua do canal atrasa o EVENTO INTEIRO — e não só esta ação —, porque uma
  * regra que disparou não pode deixar a outra ação meia-executada.
  */
-async function decideEspera(ctx: ActionCtx): Promise<string | null> {
+async function decideEspera(ctx: ActionCtx, config: Record<string, unknown> = {}): Promise<string | null> {
+  const para = lerParaContatoDoCampo(config);
+  if (para) return esperaDoContatoDoCampo(ctx, para);
   const numero = await numeroDaEquipe(ctx.admin, ctx.organizationId);
   if (numero === null) return null;
   const canal = await canalDaEquipe(ctx.admin, ctx.organizationId, numero.channel_session_id);
@@ -318,6 +416,10 @@ export async function executeNotifyTeam(
   if (canalDesconhecido(config)) {
     return { type: TIPO, status: "failed", detail: { reason: "canal_nao_suportado" } };
   }
+
+  // MERGULHO (22/12/2026): o aviso para a pessoa escolhida no card.
+  const para = lerParaContatoDoCampo(config);
+  if (para) return enviaParaContatoDoCampo(ctx, para);
 
   const lead = leadDoContexto(ctx.context.lead);
   if (lead === null) return resumoVazio("sem_negocio_no_evento");

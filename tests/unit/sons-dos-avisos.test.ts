@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import { avisoDoEspelhoRecusado, type MirrorReason } from "@/lib/agent-engine/edge/crm/move-lead-stage";
 import { ehAvisoDeEtapa, tituloDoAvisoDeEtapa } from "@/lib/leads/aviso-de-etapa";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
-import { farejarAudio, somDoAviso, sonsNovos } from "@/lib/notifications/sons-da-org";
+import { avisoDeConexaoCaida, farejarAudio, somDoAviso, sonsNovos } from "@/lib/notifications/sons-da-org";
 
 const bytes = (...partes: (string | number[])[]) =>
   new Uint8Array(partes.flatMap((p) => (typeof p === "string" ? [...p].map((c) => c.charCodeAt(0)) : p)).concat(Array(16).fill(0)));
@@ -22,6 +22,23 @@ const avisoDeEtapa = (idioma: (typeof IDIOMAS)[number]) => ({
   kind: "other",
   ref_kind: "lead",
   title: tituloDoAvisoDeEtapa("Pedido confirmado", idioma),
+});
+
+describe("MERGULHO: o WhatsApp da empresa caiu", () => {
+  it("aviso crítico do número (fora do ar, QR, chave recusada) toca e vai ao celular", () => {
+    expect(avisoDeConexaoCaida({ kind: "channel_number_alert", severity: "critical" })).toBe(true);
+    expect(avisoDeConexaoCaida({ kind: "qr_rescan", severity: "critical" })).toBe(true);
+    // o QR nasce crítico: a lista que não traz a gravidade ainda avisa
+    expect(avisoDeConexaoCaida({ kind: "qr_rescan" })).toBe(true);
+    expect(somDoAviso({ kind: "channel_number_alert", ref_kind: "channel_session", severity: "critical" })).toBe("pessoa");
+  });
+
+  it("o \"não deu para verificar\" (warn) e os outros avisos do canal seguem só na Central", () => {
+    expect(avisoDeConexaoCaida({ kind: "channel_number_alert", severity: "warn" })).toBe(false);
+    expect(avisoDeConexaoCaida({ kind: "channel_number_alert" })).toBe(false);
+    expect(avisoDeConexaoCaida({ kind: "qr_rescan", severity: "warn" })).toBe(false);
+    expect(somDoAviso({ kind: "channel_number_alert", ref_kind: "channel_session", severity: "warn" })).toBeNull();
+  });
 });
 
 describe("qual som cada aviso pede", () => {

@@ -546,7 +546,7 @@ function InboxLeadEditor({
         pipelineId={ativo.pipeline_id}
         // MERGULHO: Observações e Professor têm módulo próprio e não se repetem aqui.
         fieldDefs={(ativo.field_defs ?? []).filter(
-          (f) => f.key !== CHAVE_DAS_OBSERVACOES && f.key !== CHAVE_DO_PROFESSOR,
+          (f) => f.key !== CHAVE_DAS_OBSERVACOES && !CHAVES_DA_AULA_SET.has(f.key),
         )}
         valores={ativo.custom_fields ?? {}}
         onSalvo={onSalvo}
@@ -695,15 +695,27 @@ function campoDeObservacoes(lead: LeadRow): CustomFieldDef | null {
 }
 
 /**
- * MERGULHO (22/12/2026): a chave do campo "Professor" do card (lista com os
- * professores). O campo existe só nos funis das Unidades I, II e IV, por pedido
- * da Suelen; tem módulo próprio na lateral, entre Etapa do funil e Carteira, e
- * funil sem o campo (SDR, Evox) não desenha o módulo.
+ * MERGULHO: os campos da AULA EXPERIMENTAL do card, num módulo próprio da
+ * lateral, entre Etapa do funil e Carteira. A chave do módulo continua
+ * `professor`, para a ordem que cada pessoa gravou continuar valendo.
+ *
+ * - 22/12/2026 (mergulho.25): "Professor", na SDR e nas Unidades I, II e IV
+ *   (a Evox não tem o campo).
+ * - 22/12/2026 (mergulho.26): "Data da aula" e "Horário da aula", nos 5 funis.
+ *   A data alimenta o lembrete da véspera e o aviso ao professor.
+ *
+ * Funil sem nenhum desses campos não desenha o módulo. A SDR preenche ANTES de
+ * mover o card para Aula Experimental: o card vai para a unidade uma vez, com o
+ * que tiver naquele momento.
  */
-const CHAVE_DO_PROFESSOR = "professor";
+const CHAVES_DA_AULA = ["data_da_aula", "horario_da_aula", "professor"] as const;
+const CHAVES_DA_AULA_SET: ReadonlySet<string> = new Set(CHAVES_DA_AULA);
 
-function campoDoProfessor(lead: LeadRow): CustomFieldDef | null {
-  return (lead.field_defs ?? []).find((f) => f.key === CHAVE_DO_PROFESSOR) ?? null;
+function camposDaAula(lead: LeadRow): CustomFieldDef[] {
+  const defs = lead.field_defs ?? [];
+  return CHAVES_DA_AULA.map((k) => defs.find((f) => f.key === k)).filter(
+    (f): f is CustomFieldDef => f !== undefined,
+  );
 }
 
 function CamposDoFunil({
@@ -1377,7 +1389,7 @@ export function CRMSidePanel({
        Observações (`CamposDoFunil` só com o campo `professor`). Sem negócio, ou
        num funil sem o campo, o módulo não desenha nada. */
     professor:
-      negocioAtivo && campoDoProfessor(negocioAtivo) ? (
+      negocioAtivo && camposDaAula(negocioAtivo).length > 0 ? (
         <>
           <section data-testid="inbox-professor-do-negocio">
             <fieldset disabled={readonly}>
@@ -1385,7 +1397,7 @@ export function CRMSidePanel({
                 key={`professor-${negocioAtivo.id}`}
                 leadId={negocioAtivo.id}
                 pipelineId={negocioAtivo.pipeline_id}
-                fieldDefs={[campoDoProfessor(negocioAtivo)!]}
+                fieldDefs={camposDaAula(negocioAtivo)}
                 valores={negocioAtivo.custom_fields ?? {}}
                 onSalvo={recarregar}
               />
