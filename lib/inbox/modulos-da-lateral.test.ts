@@ -45,6 +45,7 @@ const LATERAL_DE_HOJE = [
   "followup",
   "observacoes",
   "etapa-do-funil",
+  "professor",
   "carteira",
   "anuncio",
   "perfil-enriquecido",

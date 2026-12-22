@@ -597,6 +597,12 @@ const acoesFixas = [
        * quando quem monta a regra pede, na cara, na tela.
        */
       include_owner: z.boolean().optional(),
+      /**
+       * MERGULHO (22/12/2026): opt-in da FICHA do contato (campos do contato,
+       * data de nascimento e endereço) no corpo. Só as regras que levam o card
+       * da SDR para a unidade o ligam; sem ele o corpo é o de sempre.
+       */
+      incluir_ficha_do_contato: z.boolean().optional(),
     }),
   }),
   // #2647 — a ação alcança o fluxo de ATENDIMENTO, e o caminho é o do produto

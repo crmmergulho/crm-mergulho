@@ -66,6 +66,9 @@ import { z } from "zod";
  * de "Negócios recentes": Observações (o campo `observacoes` do funil) e Etapa
  * do funil, ambos do negócio ATIVO. Depois deles, a Carteira e o resto, na
  * ordem de antes.
+ *
+ * MERGULHO (22/12/2026, pedido da Suelen): "Professor" (o campo `professor` do
+ * card ATIVO) fica entre Etapa do funil e Carteira, como Observações.
  */
 export const MODULOS_DA_LATERAL = [
   "contato",
@@ -73,6 +76,7 @@ export const MODULOS_DA_LATERAL = [
   "followup",
   "observacoes",
   "etapa-do-funil",
+  "professor",
   "carteira",
   "anuncio",
   "perfil-enriquecido",
@@ -104,6 +108,7 @@ export const ROTULO_DO_MODULO: Record<IdModuloDaLateral, string> = {
   "tags-do-contato": "Tags do contato",
   observacoes: "Observações",
   "etapa-do-funil": "Etapa do funil",
+  professor: "Professor",
   carteira: "Carteira",
   anuncio: "Anúncio de origem",
   "perfil-enriquecido": "Sobre a empresa",

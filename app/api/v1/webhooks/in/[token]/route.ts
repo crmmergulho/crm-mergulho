@@ -24,6 +24,7 @@ import { classificarLeadInicial, type ResultadoClassificacaoInicial } from "@/li
 import type { CreateLeadInput } from "@/lib/schemas";
 import { mapInboundPayload, extrairAtribuicaoDoInbound, verifyInboundSignature, type FieldMap } from "@/lib/webhooks/inbound";
 import { isDeskcommPayload, mapDeskcommPayload, type DeskcommMapped } from "@/lib/webhooks/deskcomm";
+import { completarFichaDoContato } from "@/lib/webhooks/ficha-do-contato";
 import { HEADER_ASSINATURA_DE_ENTRADA } from "@/lib/webhooks/assinatura";
 import { encontrarContatoPorTelefoneComNome } from "@/lib/channels/contato-por-telefone";
 import {
@@ -1008,6 +1009,20 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         error: erroDasEtiquetas.message,
       });
     }
+  }
+
+  // Mergulho (22/12/2026): a FICHA do contato que veio de outro DeskcommCRM
+  // (os dados dos filhos, a data de nascimento, o endereço e o nome digitado).
+  // Só preenche o que falta no destino, nunca troca o que a unidade já tem.
+  // Falha tolerada, como as etiquetas: perder a ficha é ruim, perder a
+  // captação é pior.
+  if (deskcommMapped && contactId) {
+    await completarFichaDoContato(admin, {
+      organizationId: source.organization_id,
+      contactId,
+      ficha: deskcommMapped.fichaDoContato,
+      requestId,
+    });
   }
 
   /**

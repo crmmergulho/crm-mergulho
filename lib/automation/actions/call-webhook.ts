@@ -231,6 +231,25 @@ const CONTACT_PUBLIC_FIELDS = [
   "created_at",
 ] as const;
 
+/**
+ * MERGULHO (22/12/2026): a FICHA do contato, só com `incluir_ficha_do_contato:
+ * true` na ação. É o que a SDR preenche em "Editar contato" (os campos do
+ * contato, como os dos filhos, a data de nascimento e o endereço) e que a
+ * unidade precisa receber junto com o card. Sem o opt-in, nada disto sai:
+ * CPF, consentimento e metadados continuam fora em qualquer caso.
+ */
+const CONTACT_FICHA_FIELDS = [
+  "custom_fields",
+  "birthdate",
+  "zip_code",
+  "street",
+  "number",
+  "complement",
+  "district",
+  "city",
+  "state",
+] as const;
+
 function projectPublicFields(
   row: unknown,
   fields: readonly string[],
@@ -418,7 +437,12 @@ export async function executeCallWebhook(
   }
 
   const leadPublic = projectPublicFields(ctx.context.lead, LEAD_PUBLIC_FIELDS);
-  const contactPublic = projectPublicFields(ctx.context.contact, CONTACT_PUBLIC_FIELDS);
+  const contactPublic = projectPublicFields(
+    ctx.context.contact,
+    config.incluir_ficha_do_contato === true
+      ? [...CONTACT_PUBLIC_FIELDS, ...CONTACT_FICHA_FIELDS]
+      : CONTACT_PUBLIC_FIELDS,
+  );
   const ownerPublic = await responsavelPublico(ctx, config);
   const compromissoPublic = localDoCompromisso(ctx.context.appointment);
   const entrega = idDaEntrega(ctx.event.id, ctx.ruleId, ctx.actionIndex ?? 0, ctx.ruleActions ?? []);

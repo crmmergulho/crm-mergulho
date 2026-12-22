@@ -20,7 +20,10 @@
  *   - os campos personalizados do card (a "Observações" da SDR entre eles);
  *   - as ETIQUETAS: as do contato vão para o contato do destino (a modalidade
  *     escolhe a trilha do follow-up) e as do card vão para o card
- *     (`fez experimental`).
+ *     (`fez experimental`);
+ *   - a FICHA do contato (22/12/2026), quando a regra de origem liga
+ *     `incluir_ficha_do_contato`: nome digitado, data de nascimento, endereço
+ *     e os campos do contato (os dos filhos). Ver `ficha-do-contato.ts`.
  *
  * O id do card de origem vira o `external_id` (`deskcomm:<id>`): o reenvio do
  * mesmo card — retry por timeout, ou a SDR marcando a aula de novo — não
@@ -28,6 +31,7 @@
  */
 import type { MappedLead } from "@/lib/webhooks/inbound";
 import { normalizePhoneBR } from "@/lib/webhooks/inbound";
+import { fichaDoEnvio, type FichaDoEnvio } from "@/lib/webhooks/ficha-do-contato";
 
 /** O valor de `source_metadata.origem` do card que nasceu de outro DeskcommCRM. */
 export const ORIGEM_DESKCOMM = "deskcomm";
@@ -79,6 +83,8 @@ export interface DeskcommMapped extends MappedLead {
   externalId: string | null;
   etiquetasDoContato: string[];
   etiquetasDoCard: string[];
+  /** O que a ficha do contato de origem trouxe (vazia sem o opt-in). */
+  fichaDoContato: FichaDoEnvio;
 }
 
 /** Puro, sem I/O. Chamar só depois de `isDeskcommPayload`. */
@@ -114,5 +120,6 @@ export function mapDeskcommPayload(payload: unknown): DeskcommMapped {
     externalId: idDoCard ? `deskcomm:${idDoCard}`.slice(0, 255) : null,
     etiquetasDoContato: etiquetasDoEnvio(contato.tags),
     etiquetasDoCard: etiquetasDoEnvio(card.tags),
+    fichaDoContato: fichaDoEnvio(contato),
   };
 }

@@ -544,8 +544,10 @@ function InboxLeadEditor({
         key={ativo.id}
         leadId={ativo.id}
         pipelineId={ativo.pipeline_id}
-        // MERGULHO: Observações tem módulo próprio (`observacoes`) e não se repete aqui.
-        fieldDefs={(ativo.field_defs ?? []).filter((f) => f.key !== CHAVE_DAS_OBSERVACOES)}
+        // MERGULHO: Observações e Professor têm módulo próprio e não se repetem aqui.
+        fieldDefs={(ativo.field_defs ?? []).filter(
+          (f) => f.key !== CHAVE_DAS_OBSERVACOES && f.key !== CHAVE_DO_PROFESSOR,
+        )}
         valores={ativo.custom_fields ?? {}}
         onSalvo={onSalvo}
       />
@@ -690,6 +692,18 @@ const CHAVE_DAS_OBSERVACOES = "observacoes";
 
 function campoDeObservacoes(lead: LeadRow): CustomFieldDef | null {
   return (lead.field_defs ?? []).find((f) => f.key === CHAVE_DAS_OBSERVACOES) ?? null;
+}
+
+/**
+ * MERGULHO (22/12/2026): a chave do campo "Professor" do card (lista com os
+ * professores). O campo existe só nos funis das Unidades I, II e IV, por pedido
+ * da Suelen; tem módulo próprio na lateral, entre Etapa do funil e Carteira, e
+ * funil sem o campo (SDR, Evox) não desenha o módulo.
+ */
+const CHAVE_DO_PROFESSOR = "professor";
+
+function campoDoProfessor(lead: LeadRow): CustomFieldDef | null {
+  return (lead.field_defs ?? []).find((f) => f.key === CHAVE_DO_PROFESSOR) ?? null;
 }
 
 function CamposDoFunil({
@@ -1354,6 +1368,29 @@ export function CRMSidePanel({
           <fieldset disabled={readonly}>
             <EtapaDoNegocio key={`etapa-${negocioAtivo.id}`} lead={negocioAtivo} onMovido={recarregar} />
           </fieldset>
+          <Separator />
+        </>
+      ) : null,
+
+    /* MERGULHO (22/12/2026, pedido da Suelen): o professor do negócio ATIVO,
+       entre Etapa do funil e Carteira. Mesmo componente e mesma gravação de
+       Observações (`CamposDoFunil` só com o campo `professor`). Sem negócio, ou
+       num funil sem o campo, o módulo não desenha nada. */
+    professor:
+      negocioAtivo && campoDoProfessor(negocioAtivo) ? (
+        <>
+          <section data-testid="inbox-professor-do-negocio">
+            <fieldset disabled={readonly}>
+              <CamposDoFunil
+                key={`professor-${negocioAtivo.id}`}
+                leadId={negocioAtivo.id}
+                pipelineId={negocioAtivo.pipeline_id}
+                fieldDefs={[campoDoProfessor(negocioAtivo)!]}
+                valores={negocioAtivo.custom_fields ?? {}}
+                onSalvo={recarregar}
+              />
+            </fieldset>
+          </section>
           <Separator />
         </>
       ) : null,

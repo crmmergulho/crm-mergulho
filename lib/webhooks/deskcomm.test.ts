@@ -53,6 +53,8 @@ describe("mapDeskcommPayload", () => {
     expect(m.phone).toBe("+5534991297672");
     expect(m.email).toBe("suelen@example.com");
     expect(m.custom_fields).toEqual({ observacoes: "Prefere a turma das 9h", idade: "2", pago: "false" });
+    // Mergulho (22/12/2026): sem o opt-in na regra de origem, a ficha do contato chega vazia.
+    expect(m.fichaDoContato).toEqual({ nome: null, nascimento: null, endereco: {}, campos: {} });
   });
 
   it("o id do card de origem vira o external_id (reenvio não duplica)", () => {

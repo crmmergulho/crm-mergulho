@@ -211,8 +211,8 @@ const MARCA_CONGELADA: Record<string, EntradaDeMarca> = {
   "app/api/v1/webhooks/in/[token]/route.ts": {
     categoria: "PROTOCOLO",
     motivo:
-      "Mergulho (mergulho.9): a rota de entrada chama o leitor do envelope de outro DeskcommCRM (`lib/webhooks/deskcomm.ts`); os nomes são do formato do remetente, não marca na tela",
-    marcas: ["deskcomm", "deskcomm", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped.etiquetasdocontato", "deskcommmapped.etiquetasdocontato.length", "isdeskcommpayload", "isdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload"],
+      "Mergulho (mergulho.9; ficha do contato na mergulho.25): a rota de entrada chama o leitor do envelope de outro DeskcommCRM (`lib/webhooks/deskcomm.ts`); os nomes são do formato do remetente, não marca na tela",
+    marcas: ["deskcomm", "deskcomm", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped", "deskcommmapped.etiquetasdocontato", "deskcommmapped.etiquetasdocontato.length", "deskcommmapped.fichadocontato", "isdeskcommpayload", "isdeskcommpayload", "mapdeskcommpayload", "mapdeskcommpayload"],
   },
   "lib/webhooks/deskcomm.test.ts": {
     categoria: "PROTOCOLO",

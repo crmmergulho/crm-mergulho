@@ -290,6 +290,9 @@ describe("painel da conversa — Etapa do funil", () => {
  * só depois a Carteira. Observações e Etapa do funil são do negócio ATIVO e
  * saíram de dentro de "Negócios recentes": aparecer nos dois lugares seria dois
  * editores do mesmo campo na mesma tela.
+ *
+ * 22/12/2026: "Professor" (campo `professor` do card) entra entre Etapa do funil
+ * e Carteira, pela mesma régua (SDR e Unidades I, II e IV têm o campo).
  */
 describe("painel da conversa — ordem da Mergulho", () => {
   const CAMPOS = [
@@ -318,9 +321,55 @@ describe("painel da conversa — ordem da Mergulho", () => {
     expect(negocios.textContent).toContain("Unidade");
     expect(negocios.textContent).not.toContain("Observações");
 
-    // A ordem na tela: Follow-up, Observações, Etapa do funil, Carteira.
+    // A ordem na tela: Follow-up, Observações, Etapa do funil, Professor, Carteira.
     const ordem = Array.from(document.querySelectorAll("[data-modulo]")).map((el) => el.getAttribute("data-modulo"));
-    expect(ordem.slice(0, 6)).toEqual(["contato", "tags-do-contato", "followup", "observacoes", "etapa-do-funil", "carteira"]);
+    expect(ordem.slice(0, 7)).toEqual([
+      "contato",
+      "tags-do-contato",
+      "followup",
+      "observacoes",
+      "etapa-do-funil",
+      "professor",
+      "carteira",
+    ]);
+  });
+
+  it("Professor tem módulo próprio entre Etapa do funil e Carteira, fora de Negócios recentes", async () => {
+    get.mockResolvedValue(
+      resumo({
+        stage_id: "s-dados",
+        etapas_do_funil: ETAPAS,
+        field_defs: [
+          ...CAMPOS,
+          {
+            key: "professor",
+            label: "Professor",
+            type: "select",
+            options: [
+              { value: "Prof. A", label: "Prof. A" },
+              { value: "Prof. B", label: "Prof. B" },
+            ],
+          },
+        ],
+        custom_fields: { professor: "Prof. B" },
+      }),
+    );
+    renderPainel();
+
+    const prof = await screen.findByTestId("inbox-professor-do-negocio");
+    const negocios = screen.getByTestId("inbox-campos-lead");
+    expect(prof.closest("[data-modulo]")?.getAttribute("data-modulo")).toBe("professor");
+    expect(negocios.contains(prof)).toBe(false);
+    expect(prof.textContent).toContain("Professor");
+    expect(negocios.textContent).not.toContain("Professor");
+  });
+
+  it("funil sem o campo Professor (Evox) não desenha o módulo", async () => {
+    get.mockResolvedValue(resumo({ stage_id: "s-dados", etapas_do_funil: ETAPAS, field_defs: CAMPOS }));
+    renderPainel();
+
+    await screen.findByTestId("inbox-etapa-do-negocio");
+    expect(screen.queryByTestId("inbox-professor-do-negocio")).toBeNull();
   });
 
   it("funil sem o campo Observações não desenha o módulo vazio", async () => {

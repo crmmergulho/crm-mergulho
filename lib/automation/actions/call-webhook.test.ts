@@ -320,6 +320,66 @@ describe("executeCallWebhook", () => {
     await close();
   });
 
+  it("MERGULHO: com incluir_ficha_do_contato o contato leva a ficha, e só ela", async () => {
+    let received: { body: string } | undefined;
+    server = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        received = { body: Buffer.concat(chunks).toString("utf8") };
+        res.writeHead(200);
+        res.end("ok");
+      });
+    });
+    const { port, close } = await listen(server);
+
+    const ctx = baseCtx();
+    ctx.context = {
+      lead: { id: "lead-1", title: "Card", custom_fields: { observacoes: "x" } },
+      contact: {
+        id: "contact-1",
+        organization_id: "org-secret-1",
+        name: "Responsável",
+        phone_number: "+5534999990000",
+        tags: ["nat. infantil"],
+        birthdate: "1990-05-17",
+        city: "Araxá",
+        custom_fields: { filho_1_nome: "Criança" },
+        cpf_hash: "cpf-secret-hash",
+        consent: { marketing: true },
+        source_metadata: { referrer: "ads" },
+      },
+    };
+
+    const comFicha = await executeCallWebhook(
+      ctx,
+      { url: `http://127.0.0.1:${port}/hook`, incluir_ficha_do_contato: true },
+      { skipUrlCheck: true },
+    );
+    expect(comFicha.status).toBe("success");
+    const corpo = JSON.parse(received!.body);
+    expect(corpo.data.contact).toEqual({
+      id: "contact-1",
+      name: "Responsável",
+      phone_number: "+5534999990000",
+      tags: ["nat. infantil"],
+      birthdate: "1990-05-17",
+      city: "Araxá",
+      custom_fields: { filho_1_nome: "Criança" },
+    });
+    for (const proibido of ["org-secret-1", "cpf_hash", "cpf-secret-hash", "consent", "source_metadata"]) {
+      expect(received!.body).not.toContain(proibido);
+    }
+
+    received = undefined;
+    await executeCallWebhook(ctx, { url: `http://127.0.0.1:${port}/hook` }, { skipUrlCheck: true });
+    const semFicha = JSON.parse(received!.body);
+    expect(semFicha.data.contact.custom_fields).toBeUndefined();
+    expect(semFicha.data.contact.birthdate).toBeUndefined();
+
+    await close();
+  });
+
   it("SSRF via redirect: 302 não é seguido, falha com redirect_not_followed, target não recebe hit", async () => {
     let targetHits = 0;
     const target = createServer((req, res) => {
